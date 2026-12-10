@@ -1,0 +1,16 @@
+# 开发环境：只放本地默认值，真实密码请用环境变量覆盖
+# 启动：SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run
+g01:
+  jwt:
+    # 仅供本地开发，32 字节以上；生产环境必须通过 JWT_SECRET 注入
+    secret: ${JWT_SECRET:g01-ticket-dev-only-secret-key-0123456789abcdef}
+
+spring:
+  datasource:
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+
+logging:
+  level:
+    com.g01.ticket: debug
+    com.g01.ticket.modules: debug
