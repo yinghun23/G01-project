@@ -102,7 +102,7 @@ CREATE TABLE `ticket` (
     `priority`     tinyint         NOT NULL DEFAULT 2 COMMENT '1 低 2 中 3 高',
     `reporter_id`  bigint unsigned NOT NULL COMMENT '提交人',
     `assignee_id`  bigint unsigned          DEFAULT NULL COMMENT '当前处理工程师',
-    `status`       varchar(32)     NOT NULL DEFAULT 'PENDING_CONFIRM' COMMENT '状态枚举',
+    `status`       varchar(32)     NOT NULL DEFAULT 'SUBMITTED' COMMENT '状态：SUBMITTED/AI_SUGGESTED/ASSIGNED/PROCESSING/CLOSED',
     `rework_count` int             NOT NULL DEFAULT 0 COMMENT '返工次数',
     `request_id`   varchar(64)     NOT NULL COMMENT '前端幂等键',
     `version`      int             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
