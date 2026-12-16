@@ -31,9 +31,11 @@
 |---|---|---|
 | `c685362` | yinghun23 | Initial commit（README） |
 | `f6c26f6` | yinghun | 导入后端框架与数据库脚本（A） |
-| `2495f62` | Duke721 | Add files via upload（B 的状态机文件） |
+| `2495f62` | Duke721 | Add files via upload（B 的状态机文件，**已在 main 撤销**） |
+| `947d191` | yinghun | docs: 状态机对齐 5 状态，补充测试集合、接口文档与分工文档 |
+| `49c38fc` | yinghun | revert: 移除位置错误的状态机文件，由 B 在 feature/ticket 重新提交 |
 
-> 说明：`2495f62` 的 5 个文件当前放在 `backend/工单状态机/`，包名 `modules.ticket`，属于误放位置，需要 B 移到 `backend/src/main/java/com/g01/ticket/modules/ticket/` 并改包名后再提交到 `feature/ticket`。
+> 说明：B 的状态机初版误放在 `backend/工单状态机/`、包名 `modules.ticket`，不在源码目录内、不参与编译，已在 main 上 revert。B 需在 `feature/ticket` 分支按 `backend/src/main/java/com/g01/ticket/modules/ticket/` 和正确包名重新提交。
 
 ## 统计口径
 
