@@ -19,7 +19,7 @@
 | 主键 | `bigint unsigned auto_increment`，字段名统一 `id` | 单库自增简单可靠；不用 UUID 是为了聚簇索引顺序写入 |
 | 时间字段 | `datetime`，`create_time` / `update_time` 由 MyBatis-Plus 自动填充 | 统一时区处理，避免各表写法不一致 |
 | 逻辑删除 | **不启用** | 工单是业务凭证，只改状态不删除；用户用 `status` 禁用。少一个 `del_flag` 就少一类"查询忘了带条件"的 bug |
-| 状态字段 | `varchar(32)` 存枚举名（如 `PENDING_CONFIRM`） | 可读性优先。工单表量级在万级，多占的字节可忽略；排查问题时 `SELECT` 出来直接能看懂 |
+| 状态字段 | `varchar(32)` 存枚举名（如 `SUBMITTED`） | 可读性优先。工单表量级在万级，多占的字节可忽略；排查问题时 `SELECT` 出来直接能看懂 |
 | 外键 | 全部显式声明，`ON DELETE RESTRICT ON UPDATE CASCADE` | 有外键才能画出真正的 ER 关系，也是评分点；RESTRICT 防止误删主数据把单据挂空 |
 | 布尔 | `tinyint(1)`，0/1 | MySQL 没有原生 boolean |
 | 比率 | `decimal(4,3)`（置信度）、`decimal(3,2)`（评分） | 不用 float，避免 0.1+0.2 这类精度问题 |
@@ -144,7 +144,7 @@ erDiagram
 | `priority` | tinyint | N | 2 | | 1 低 / 2 中 / 3 高 |
 | `reporter_id` | bigint unsigned | N | — | FK | 提交人 |
 | `assignee_id` | bigint unsigned | Y | NULL | FK | 当前处理工程师，未派单为空 |
-| `status` | varchar(32) | N | `PENDING_CONFIRM` | IDX | 见状态枚举 |
+| `status` | varchar(32) | N | `SUBMITTED` | IDX | `SUBMITTED` / `AI_SUGGESTED` / `ASSIGNED` / `PROCESSING` / `CLOSED` |
 | `rework_count` | int | N | 0 | | 返工次数，验收不通过时 +1 |
 | `request_id` | varchar(64) | N | — | UK | 前端幂等键 |
 | `version` | int | N | 0 | | 乐观锁版本号 |
@@ -162,7 +162,7 @@ erDiagram
 |---|---|---|
 | `uk_ticket_no` | `ticket_no` | 按单号精确查、对外展示 |
 | `uk_request_id` | `request_id` | 幂等：重复提交直接撞唯一键 |
-| `idx_status` | `status` | 看板按状态统计、调度台默认筛「待确认」 |
+| `idx_status` | `status` | 看板按状态统计、调度台默认筛「AI 建议」 |
 | `idx_reporter` | `reporter_id` | 提交人「我的工单」 |
 | `idx_assignee` | `assignee_id` | 工程师「我的任务」 |
 | `idx_create_time` | `create_time` | 按时间倒序分页 |
@@ -300,7 +300,7 @@ erDiagram
 
 | 表 | 条数 | 覆盖场景 |
 |---|---|---|
-| `sys_user` | 12 | 3 提交人（1 个禁用）、6 工程师、2 调度员、1 待验收单的提交人 |
+| `sys_user` | 12 | 3 提交人（1 个禁用）、6 工程师、2 调度员，另 1 个用于各状态工单的演示账号 |
 | `ticket_category` | 10 | 空调、水电、网络、门锁、桌椅、投影、电梯、保洁、消防、其他 |
 | `engineer` | 10 | 含 1 名离岗、1 名满负荷（用于演示派单被拒） |
 | `ticket` | 15 | 6 种状态各有分布；2 张返工过；1 张低置信度；2 张同日提交（演示重复提交） |

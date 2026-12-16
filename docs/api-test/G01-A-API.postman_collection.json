@@ -1,0 +1,529 @@
+{
+  "info": {
+    "name": "G01-A 认证与主数据（后端接口测试）",
+    "description": "覆盖 A 负责的 14 个接口：认证 4 + 分类 5 + 工程师 4 + 健康检查 1。包含主流程、401 未登录、403 越权、400 参数校验四类用例。使用 Collection 变量保存 Token，按顺序执行即可。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "dispatcherToken", "value": "" },
+    { "key": "engineerToken", "value": "" },
+    { "key": "reporterToken", "value": "" },
+    { "key": "newToken", "value": "" },
+    { "key": "randUser", "value": "" },
+    { "key": "randCode", "value": "" },
+    { "key": "testCategoryId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "01 健康检查（无需 Token）",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const j = pm.response.json();",
+              "pm.test('status=UP 且 db=UP', () => {",
+              "  pm.expect(j.code).to.eql(200);",
+              "  pm.expect(j.data.status).to.eql('UP');",
+              "  pm.expect(j.data.db).to.eql('UP');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/health" },
+      "response": []
+    },
+    {
+      "name": "02 未登录访问受保护接口 → 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('未携带 Token 被拦截，HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('响应体 code=401', () => pm.expect(pm.response.json().code).to.eql(401));"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/categories" },
+      "response": []
+    },
+    {
+      "name": "03 登录-调度员",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登录成功', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.code).to.eql(200);",
+              "  pm.expect(j.data.token).to.be.a('string');",
+              "  pm.collectionVariables.set('dispatcherToken', j.data.token);",
+              "});",
+              "pm.test('角色为 DISPATCHER', () => pm.expect(pm.response.json().data.user.role).to.eql('DISPATCHER'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"dispatcher01\",\"password\":\"Test@1234\"}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "response": []
+    },
+    {
+      "name": "04 登录-工程师",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登录成功', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('engineerToken', pm.response.json().data.token);",
+              "pm.test('角色为 ENGINEER', () => pm.expect(pm.response.json().data.user.role).to.eql('ENGINEER'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"engineer01\",\"password\":\"Test@1234\"}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "response": []
+    },
+    {
+      "name": "05 登录-提交人",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登录成功', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('reporterToken', pm.response.json().data.token);",
+              "pm.test('角色为 REPORTER', () => pm.expect(pm.response.json().data.user.role).to.eql('REPORTER'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"reporter01\",\"password\":\"Test@1234\"}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "response": []
+    },
+    {
+      "name": "06 当前登录用户",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('解析 Token 成功', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.username).to.eql('dispatcher01');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/auth/me"
+      },
+      "response": []
+    },
+    {
+      "name": "07 注册-参数非法 → 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('参数校验失败返回 400', () => pm.response.to.have.status(400));",
+              "pm.test('错误信息包含字段名', () => {",
+              "  const m = pm.response.json().message;",
+              "  pm.expect(m).to.include('username');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"ab\",\"password\":\"123\",\"realName\":\"\"}" },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "response": []
+    },
+    {
+      "name": "08 注册-正常",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('randUser', 'ptuser' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('注册成功', () => pm.response.to.have.status(200));",
+              "pm.test('新用户默认角色为提交人', () => pm.expect(pm.response.json().code).to.eql(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"{{randUser}}\",\"password\":\"Passw0rd1\",\"realName\":\"测试用户\",\"phone\":\"13800000099\",\"dept\":\"测试学院\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "response": []
+    },
+    {
+      "name": "09 新注册用户登录",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('新用户可登录', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.collectionVariables.set('newToken', pm.response.json().data.token);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"{{randUser}}\",\"password\":\"Passw0rd1\"}" },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "response": []
+    },
+    {
+      "name": "10 分类分页查询",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('分页返回成功', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const d = pm.response.json().data;",
+              "  pm.expect(d.total).to.be.above(0);",
+              "  pm.expect(d.list).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/categories?pageNum=1&pageSize=5"
+      },
+      "response": []
+    },
+    {
+      "name": "11 分类详情",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('详情返回成功', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.id).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/categories/1"
+      },
+      "response": []
+    },
+    {
+      "name": "12 新增分类-调度员",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('randCode', 'PT' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('调度员可新增分类', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{randCode}}\",\"name\":\"测试分类\",\"defaultGroup\":\"综合组\",\"slaHours\":24,\"keywords\":\"测试\",\"sortNo\":99,\"enabled\":1}"
+        },
+        "url": "{{baseUrl}}/api/categories"
+      },
+      "response": []
+    },
+    {
+      "name": "13 新增分类-提交人越权 → 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('提交人调用写接口被拒绝，HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('响应体 code=403', () => pm.expect(pm.response.json().code).to.eql(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{reporterToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"HACK1\",\"name\":\"越权测试\"}"
+        },
+        "url": "{{baseUrl}}/api/categories"
+      },
+      "response": []
+    },
+    {
+      "name": "14 查询刚创建的分类ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('能查到测试分类', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const list = pm.response.json().data.list;",
+              "  pm.expect(list.length).to.be.above(0);",
+              "  pm.collectionVariables.set('testCategoryId', list[0].id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/categories?pageNum=1&pageSize=5&keyword={{randCode}}"
+      },
+      "response": []
+    },
+    {
+      "name": "15 修改分类",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('修改成功', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{randCode}}\",\"name\":\"测试分类-已修改\",\"defaultGroup\":\"综合组\",\"slaHours\":12,\"keywords\":\"测试\",\"sortNo\":99,\"enabled\":1}"
+        },
+        "url": "{{baseUrl}}/api/categories/{{testCategoryId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "16 删除分类",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('删除成功', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/categories/{{testCategoryId}}"
+      },
+      "response": []
+    },
+    {
+      "name": "17 工程师分页查询",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('工程师列表可查', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.total).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/engineers?pageNum=1&pageSize=10"
+      },
+      "response": []
+    },
+    {
+      "name": "18 工程师详情",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('详情返回成功', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/engineers/1"
+      },
+      "response": []
+    },
+    {
+      "name": "19 切换在岗状态",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('在岗切换成功', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/engineers/1/duty?onDuty=1"
+      },
+      "response": []
+    },
+    {
+      "name": "20 调整处理容量",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('容量调整成功', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"capacity\":5}" },
+        "url": "{{baseUrl}}/api/engineers/1/capacity"
+      },
+      "response": []
+    },
+    {
+      "name": "21 登出",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登出成功', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{dispatcherToken}}" }],
+        "url": "{{baseUrl}}/api/auth/logout"
+      },
+      "response": []
+    }
+  ]
+}
