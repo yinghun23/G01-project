@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.g01.ticket.modules.ticket.query.mapper.TicketQueryMapper">
+
+    <resultMap id="TicketListItemResult" type="com.g01.ticket.modules.ticket.query.vo.TicketListItemVO">
+        <id property="id" column="id"/>
+        <result property="ticketNo" column="ticket_no"/>
+        <result property="title" column="title"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="priority" column="priority"/>
+        <result property="status" column="status"/>
+        <result property="reporterId" column="reporter_id"/>
+        <result property="reporterName" column="reporter_name"/>
+        <result property="assigneeId" column="assignee_id"/>
+        <result property="assigneeName" column="assignee_name"/>
+        <result property="submitTime" column="submit_time"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <resultMap id="TicketDetailResult" type="com.g01.ticket.modules.ticket.query.vo.TicketDetailVO">
+        <id property="id" column="id"/>
+        <result property="ticketNo" column="ticket_no"/>
+        <result property="title" column="title"/>
+        <result property="description" column="description"/>
+        <result property="location" column="location"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="categoryName" column="category_name"/>
+        <result property="priority" column="priority"/>
+        <result property="reporterId" column="reporter_id"/>
+        <result property="reporterName" column="reporter_name"/>
+        <result property="reporterPhone" column="reporter_phone"/>
+        <result property="assigneeId" column="assignee_id"/>
+        <result property="assigneeName" column="assignee_name"/>
+        <result property="assigneePhone" column="assignee_phone"/>
+        <result property="status" column="status"/>
+        <result property="reworkCount" column="rework_count"/>
+        <result property="version" column="version"/>
+        <result property="submitTime" column="submit_time"/>
+        <result property="assignTime" column="assign_time"/>
+        <result property="acceptTime" column="accept_time"/>
+        <result property="finishTime" column="finish_time"/>
+        <result property="closeTime" column="close_time"/>
+        <association property="latestSuggestion" javaType="com.g01.ticket.modules.ai.vo.SuggestionBriefVO"
+                     notNullColumn="suggestion_id">
+            <id property="id" column="suggestion_id"/>
+            <result property="suggestedCategoryId" column="suggestion_category_id"/>
+            <result property="suggestedCategoryName" column="suggestion_category_name"/>
+            <result property="suggestedEngineerId" column="suggestion_engineer_id"/>
+            <result property="suggestedEngineerName" column="suggestion_engineer_name"/>
+            <result property="confidence" column="suggestion_confidence"/>
+            <result property="reason" column="suggestion_reason"/>
+            <result property="adopted" column="suggestion_adopted"/>
+            <result property="rejectReason" column="suggestion_reject_reason"/>
+            <result property="createdAt" column="suggestion_created_at"/>
+        </association>
+    </resultMap>
+
+    <resultMap id="RecordResult" type="com.g01.ticket.modules.ticket.query.vo.RecordVO">
+        <id property="id" column="id"/>
+        <result property="ticketId" column="ticket_id"/>
+        <result property="action" column="action"/>
+        <result property="operatorId" column="operator_id"/>
+        <result property="operatorName" column="operator_name"/>
+        <result property="content" column="content"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <resultMap id="StatusLogResult" type="com.g01.ticket.modules.ticket.query.vo.StatusLogVO">
+        <id property="id" column="id"/>
+        <result property="ticketId" column="ticket_id"/>
+        <result property="fromStatus" column="from_status"/>
+        <result property="toStatus" column="to_status"/>
+        <result property="operatorId" column="operator_id"/>
+        <result property="operatorName" column="operator_name"/>
+        <result property="operatorRole" column="operator_role"/>
+        <result property="remark" column="remark"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <!-- 一条主查询 + MyBatis-Plus 分页插件生成 count/limit；角色数据范围由 Service 通过 reporterId/assigneeId 注入 -->
+    <select id="selectTicketPage" resultMap="TicketListItemResult">
+        SELECT t.id, t.ticket_no, t.title, t.category_id, c.name AS category_name,
+               t.priority, t.status, t.reporter_id, ru.real_name AS reporter_name,
+               t.assignee_id, au.real_name AS assignee_name, t.submit_time, t.create_time
+        FROM ticket t
+        JOIN ticket_category c ON c.id = t.category_id
+        JOIN sys_user ru ON ru.id = t.reporter_id
+        LEFT JOIN sys_user au ON au.id = t.assignee_id
+        <where>
+            <if test="query.status != null and query.status != ''">
+                AND t.status = #{query.status}
+            </if>
+            <if test="query.categoryId != null">
+                AND t.category_id = #{query.categoryId}
+            </if>
+            <if test="query.priority != null">
+                AND t.priority = #{query.priority}
+            </if>
+            <if test="query.keyword != null and query.keyword != ''">
+                AND (t.ticket_no LIKE CONCAT('%', #{query.keyword}, '%')
+                     OR t.title LIKE CONCAT('%', #{query.keyword}, '%'))
+            </if>
+            <if test="query.startTime != null">
+                AND t.submit_time &gt;= #{query.startTime}
+            </if>
+            <if test="query.endTime != null">
+                AND t.submit_time &lt;= #{query.endTime}
+            </if>
+            <if test="reporterId != null">
+                AND t.reporter_id = #{reporterId}
+            </if>
+            <if test="assigneeId != null">
+                AND t.assignee_id = #{assigneeId}
+            </if>
+        </where>
+        ORDER BY t.create_time DESC, t.id DESC
+    </select>
+
+    <!-- 详情主查询：固定第 1 条 SQL；处理人按数据库设计引用 sys_user.id -->
+    <select id="selectDetail" resultMap="TicketDetailResult">
+        SELECT t.id, t.ticket_no, t.title, t.description, t.location, t.category_id,
+               c.name AS category_name, t.priority,
+               t.reporter_id, ru.real_name AS reporter_name, ru.phone AS reporter_phone,
+               t.assignee_id, au.real_name AS assignee_name, au.phone AS assignee_phone,
+               t.status, t.rework_count, t.version,
+               t.submit_time, t.assign_time, t.accept_time, t.finish_time, t.close_time,
+               s.id AS suggestion_id,
+               s.suggested_category_id AS suggestion_category_id,
+               sc.name AS suggestion_category_name,
+               s.suggested_engineer_id AS suggestion_engineer_id,
+               se.name AS suggestion_engineer_name,
+               s.confidence AS suggestion_confidence,
+               s.reason AS suggestion_reason,
+               s.adopted AS suggestion_adopted,
+               s.reject_reason AS suggestion_reject_reason,
+               s.created_at AS suggestion_created_at
+        FROM ticket t
+        JOIN ticket_category c ON c.id = t.category_id
+        JOIN sys_user ru ON ru.id = t.reporter_id
+        LEFT JOIN sys_user au ON au.id = t.assignee_id
+        LEFT JOIN ai_suggestion s ON s.id = (
+            SELECT MAX(s2.id) FROM ai_suggestion s2 WHERE s2.ticket_id = t.id
+        )
+        LEFT JOIN ticket_category sc ON sc.id = s.suggested_category_id
+        LEFT JOIN engineer se ON se.id = s.suggested_engineer_id
+        WHERE t.id = #{id}
+    </select>
+
+    <select id="selectRecords" resultMap="RecordResult">
+        SELECT r.id, r.ticket_id, r.action, r.operator_id,
+               u.real_name AS operator_name, r.content, r.create_time
+        FROM ticket_record r
+        LEFT JOIN sys_user u ON u.id = r.operator_id
+        WHERE r.ticket_id = #{ticketId}
+        ORDER BY r.create_time ASC, r.id ASC
+    </select>
+
+    <select id="selectStatusLogs" resultMap="StatusLogResult">
+        SELECT l.id, l.ticket_id, l.from_status, l.to_status, l.operator_id,
+               u.real_name AS operator_name, l.operator_role, l.remark, l.create_time
+        FROM ticket_status_log l
+        LEFT JOIN sys_user u ON u.id = l.operator_id
+        WHERE l.ticket_id = #{ticketId}
+        ORDER BY l.create_time ASC, l.id ASC
+    </select>
+
+</mapper>
