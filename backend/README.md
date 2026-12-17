@@ -114,6 +114,24 @@ java -jar target/ticket.jar --spring.profiles.active=prod
 
 ---
 
+## 连接云数据库（可选）
+
+联调时全组共用一个腾讯云 MySQL 8，**代码不变，只通过环境变量切换**（不设 `DB_HOST` 默认连本地）：
+
+```powershell
+$env:DB_HOST="gz-cdb-4lpay8vd.sql.tencentcdb.com"
+$env:DB_PORT="24687"
+$env:DB_NAME="g01_ticket"
+$env:DB_USER="yuanfeng"
+$env:DB_PASSWORD="<群聊获取，不写入仓库>"
+$env:JWT_SECRET="<32 位以上任意串>"
+mvn spring-boot:run
+```
+
+详见 `docs/cloud-db.md`；验证方法：`/api/health` 返回 `db=UP`，并用一条数据对照两边库。
+
+---
+
 ## 多环境
 
 | 文件 | 用途 | 特点 |
@@ -143,6 +161,7 @@ docker run -p 8080:8080 \
 - [x] JWT 认证、BCrypt、拦截器、角色注解、越权校验
 - [x] 工单分类、工程师主数据、健康检查
 - [x] schema.sql（7 张表）与 seed.sql 基础数据
+- [x] 接口测试集合（Postman）与接口文档导出（A）
 - [ ] 工单主流程与状态机（B）
 - [ ] 分派建议引擎与统计（C）
-- [ ] 前端三屏、测试集合、答辩材料
+- [ ] 前端三屏、答辩材料
