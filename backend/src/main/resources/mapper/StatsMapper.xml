@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.g01.ticket.modules.stats.mapper.StatsMapper">
+
+    <!-- 状态分布：接口层补全 5 个状态为 0 -->
+    <select id="selectStatusCounts" resultType="com.g01.ticket.modules.stats.vo.StatusCountVO">
+        SELECT status AS status, COUNT(*) AS ticket_count
+        FROM ticket
+        GROUP BY status
+        ORDER BY status
+    </select>
+
+    <!-- 今日新增：[今天 00:00:00, 明天 00:00:00) -->
+    <select id="countTodayNew" resultType="long">
+        SELECT COUNT(*)
+        FROM ticket
+        WHERE submit_time &gt;= CURDATE()
+          AND submit_time &lt; TIMESTAMPADD(DAY, 1, CURDATE())
+    </select>
+
+    <!-- 超时未关闭：按秒比较，避免 TIMESTAMPDIFF(HOUR) 的截断误差 -->
+    <select id="countOverdue" resultType="long">
+        SELECT COUNT(*)
+        FROM ticket t
+        JOIN ticket_category c ON c.id = t.category_id
+        WHERE t.status &lt;&gt; 'CLOSED'
+          AND t.submit_time IS NOT NULL
+          AND TIMESTAMPDIFF(SECOND, t.submit_time, NOW()) &gt; c.sla_hours * 3600
+    </select>
+
+    <!-- 采纳率/驳回率全局口径：包含空建议占位行；adopted=0 计为未采纳/驳回 -->
+    <select id="selectAdoptionTotals" resultType="com.g01.ticket.modules.stats.vo.AdoptionTotalsVO">
+        SELECT COUNT(*) AS total_count,
+               COALESCE(SUM(adopted), 0) AS adopted_count,
+               COALESCE(SUM(CASE WHEN adopted = 0 THEN 1 ELSE 0 END), 0) AS rejected_count,
+               COALESCE(ROUND(100.0 * SUM(CASE WHEN adopted = 0 THEN 1 ELSE 0 END)
+                   / NULLIF(COUNT(*), 0), 2), 0) AS rejection_rate
+        FROM ai_suggestion
+        <where>
+            <if test="startTime != null">
+                created_at &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND created_at &lt;= #{endTime}
+            </if>
+        </where>
+    </select>
+
+    <!-- 采纳率/驳回率分组口径：Left Join 分类表，无建议的分类也返回 0；空建议不进入分类分组 -->
+    <select id="selectAdoptionGroups" resultType="com.g01.ticket.modules.stats.vo.AdoptionGroupVO">
+        SELECT c.id AS category_id, c.name AS category_name,
+               COUNT(s.id) AS total_count,
+               COALESCE(SUM(s.adopted), 0) AS adopted_count,
+               COALESCE(ROUND(100.0 * SUM(s.adopted) / NULLIF(COUNT(s.id), 0), 2), 0) AS adoption_rate,
+               COALESCE(SUM(CASE WHEN s.adopted = 0 THEN 1 ELSE 0 END), 0) AS rejected_count,
+               COALESCE(ROUND(100.0 * SUM(CASE WHEN s.adopted = 0 THEN 1 ELSE 0 END)
+                   / NULLIF(COUNT(s.id), 0), 2), 0) AS rejection_rate
+        FROM ticket_category c
+        LEFT JOIN ai_suggestion s ON s.suggested_category_id = c.id
+            <if test="startTime != null">
+                AND s.created_at &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND s.created_at &lt;= #{endTime}
+            </if>
+        GROUP BY c.id, c.name, c.sort_no
+        ORDER BY c.sort_no, c.id
+    </select>
+
+    <!-- 平均处理时长全局口径：只统计已关闭且 assign_time/finish_time 非空的工单 -->
+    <select id="selectDurationTotals" resultType="com.g01.ticket.modules.stats.vo.DurationTotalsVO">
+        SELECT COUNT(*) AS closed_count,
+               COALESCE(ROUND(AVG(TIMESTAMPDIFF(MINUTE, assign_time, finish_time)), 2), 0) AS avg_minutes
+        FROM ticket
+        WHERE status = 'CLOSED'
+          AND assign_time IS NOT NULL
+          AND finish_time IS NOT NULL
+    </select>
+
+    <!-- 平均处理时长按分类分组：无已关闭工单的分类返回 0 分钟 -->
+    <select id="selectDurationGroups" resultType="com.g01.ticket.modules.stats.vo.DurationGroupVO">
+        SELECT c.id AS category_id, c.name AS category_name,
+               COUNT(t.id) AS closed_count,
+               COALESCE(ROUND(AVG(TIMESTAMPDIFF(MINUTE, t.assign_time, t.finish_time)), 2), 0) AS avg_minutes
+        FROM ticket_category c
+        LEFT JOIN ticket t ON t.category_id = c.id
+            AND t.status = 'CLOSED'
+            AND t.assign_time IS NOT NULL
+            AND t.finish_time IS NOT NULL
+        GROUP BY c.id, c.name, c.sort_no
+        ORDER BY c.sort_no, c.id
+    </select>
+
+    <!-- 建议引擎响应速度预取：近 30 天已接单工单，按工程师档案 id 分组 -->
+    <select id="selectEngineerResponseStats" resultType="com.g01.ticket.modules.stats.vo.EngineerResponseStat">
+        SELECT e.id AS engineer_id,
+               ROUND(AVG(TIMESTAMPDIFF(MINUTE, t.assign_time, t.accept_time)), 2) AS avg_minutes
+        FROM ticket t
+        JOIN engineer e ON e.user_id = t.assignee_id
+        WHERE t.assign_time IS NOT NULL
+          AND t.accept_time IS NOT NULL
+          AND t.assign_time &gt;= TIMESTAMPADD(DAY, -30, NOW())
+        GROUP BY e.id
+    </select>
+
+</mapper>
