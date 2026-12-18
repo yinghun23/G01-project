@@ -1,0 +1,495 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { EditPen, Location, MagicStick, Promotion, Refresh } from '@element-plus/icons-vue'
+import { getCategories } from '@/api/master'
+import { previewSuggestion } from '@/api/tickets'
+import { newRequestId, submitTicket } from '@/api/ticketWrite'
+import { PRIORITY_OPTIONS } from '@/constants/dict'
+import { formatConfidence, formatScore } from '@/utils/format'
+
+const router = useRouter()
+
+const formRef = ref()
+const form = reactive({
+  title: '',
+  description: '',
+  location: '',
+  categoryId: null,
+  priority: 2,
+})
+
+const rules = {
+  title: [
+    { required: true, message: '请填写工单标题', trigger: 'blur' },
+    { max: 100, message: '标题不能超过 100 个字符', trigger: 'blur' },
+  ],
+  description: [
+    { required: true, message: '请填写问题描述', trigger: 'blur' },
+    { max: 3000, message: '描述不能超过 3000 个字符', trigger: 'blur' },
+  ],
+  location: [
+    { required: true, message: '请填写地点', trigger: 'blur' },
+    { max: 100, message: '地点不能超过 100 个字符', trigger: 'blur' },
+  ],
+  categoryId: [{ required: true, message: '请选择工单分类', trigger: 'change' }],
+  priority: [{ required: true, message: '请选择优先级', trigger: 'change' }],
+}
+
+const categories = ref([])
+const categoriesLoading = ref(false)
+const previewLoading = ref(false)
+const preview = ref(null)
+// 记录当前预览是基于哪一版标题/描述算出来的；用户改字后即可标记预览已过期
+const previewSource = reactive({ title: '', description: '' })
+const previewStale = computed(() => {
+  if (!preview.value) return false
+  return previewSource.title !== form.title.trim() || previewSource.description !== form.description.trim()
+})
+const submitting = ref(false)
+
+// 幂等键：同一次提交重试不换；提交成功后重置
+let requestId = newRequestId()
+
+onMounted(async () => {
+  categoriesLoading.value = true
+  try {
+    const data = await getCategories({ pageNum: 1, pageSize: 50, enabled: 1 })
+    categories.value = data?.list || []
+  } catch (e) {
+    categories.value = []
+  } finally {
+    categoriesLoading.value = false
+  }
+})
+
+async function handlePreview() {
+  if (!formRef.value) return
+  try {
+    await formRef.value.validateField(['title', 'description'])
+  } catch (e) {
+    return
+  }
+  previewLoading.value = true
+  try {
+    preview.value = await previewSuggestion({
+      title: form.title.trim(),
+      description: form.description.trim(),
+    })
+    previewSource.title = form.title.trim()
+    previewSource.description = form.description.trim()
+  } catch (e) {
+    /* 已由拦截器提示 */
+  } finally {
+    previewLoading.value = false
+  }
+}
+
+function applyCategory() {
+  if (previewStale.value) {
+    ElMessage.warning('标题或描述已修改，请重新预览后再套用建议')
+    return
+  }
+  if (!preview.value?.suggestedCategoryId) return
+  const exists = categories.value.some((c) => c.id === preview.value.suggestedCategoryId)
+  if (!exists) {
+    ElMessage.warning('建议分类不在启用列表中，无法套用')
+    return
+  }
+  form.categoryId = preview.value.suggestedCategoryId
+  ElMessage.success(`已选择分类「${preview.value.suggestedCategoryName}」`)
+}
+
+async function handleSubmit() {
+  if (!formRef.value) return
+  try {
+    await formRef.value.validate()
+  } catch (e) {
+    return
+  }
+  submitting.value = true
+  try {
+    // 后端 POST /api/tickets/submit 返回 Result<Void>（不返回工单 id），
+    // 提交成功后会同步生成 AI 建议并把状态推进到 AI_SUGGESTED，随后回到「我的工单」查看。
+    await submitTicket({
+      requestId,
+      title: form.title.trim(),
+      description: form.description.trim(),
+      location: form.location.trim(),
+      categoryId: form.categoryId,
+      priority: form.priority,
+    })
+    ElMessage.success('工单提交成功，系统已生成 AI 分派建议，等待调度员确认')
+    // 成功后重置表单与幂等键
+    formRef.value.resetFields()
+    form.location = ''
+    preview.value = null
+    previewSource.title = ''
+    previewSource.description = ''
+    requestId = newRequestId()
+    router.push('/reporter/tickets')
+  } catch (e) {
+    // 失败时保留 requestId：网络重试仍命中同一幂等键
+  } finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">提交工单</h1>
+        <p class="page-subtitle">
+          描述问题后可先预览 AI 分派建议；提交后系统会生成建议并进入调度员确认环节。
+        </p>
+      </div>
+      <el-tag effect="plain" round>REPORTER · 提交人</el-tag>
+    </div>
+
+    <el-row :gutter="16">
+      <el-col :xs="24" :lg="14">
+        <div class="panel">
+          <h3 class="panel-title"><el-icon><EditPen /></el-icon>工单信息</h3>
+          <el-form ref="formRef" :model="form" :rules="rules" label-position="top" size="large">
+            <el-form-item label="标题" prop="title">
+              <el-input
+                v-model="form.title"
+                maxlength="100"
+                show-word-limit
+                placeholder="例如：图书馆三楼自习区空调不制冷"
+              />
+            </el-form-item>
+
+            <el-form-item label="问题描述" prop="description">
+              <el-input
+                v-model="form.description"
+                type="textarea"
+                :rows="5"
+                maxlength="3000"
+                show-word-limit
+                placeholder="描述现象、影响范围、出现时间等，AI 建议会根据标题和描述的关键词匹配分类与工程师"
+              />
+            </el-form-item>
+
+            <el-row :gutter="16">
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="地点" prop="location">
+                  <el-input
+                    v-model="form.location"
+                    maxlength="100"
+                    placeholder="例如：图书馆 3 楼东侧"
+                    :prefix-icon="Location"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :xs="24" :sm="12">
+                <el-form-item label="工单分类" prop="categoryId">
+                  <el-select
+                    v-model="form.categoryId"
+                    placeholder="请选择分类"
+                    :loading="categoriesLoading"
+                    style="width: 100%"
+                  >
+                    <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id">
+                      <span>{{ c.name }}</span>
+                      <span class="opt-meta">{{ c.defaultGroup }}</span>
+                    </el-option>
+                  </el-select>
+                </el-form-item>
+              </el-col>
+            </el-row>
+
+            <el-form-item label="优先级" prop="priority">
+              <el-radio-group v-model="form.priority">
+                <el-radio-button v-for="p in PRIORITY_OPTIONS" :key="p.value" :value="p.value">
+                  {{ p.label }}
+                </el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+
+            <div class="form-actions">
+              <el-button :icon="MagicStick" :loading="previewLoading" @click="handlePreview">
+                预览 AI 建议
+              </el-button>
+              <el-button type="primary" :icon="Promotion" :loading="submitting" @click="handleSubmit">
+                提交工单
+              </el-button>
+            </div>
+          </el-form>
+        </div>
+      </el-col>
+
+      <el-col :xs="24" :lg="10">
+        <div class="panel preview-panel" v-loading="previewLoading">
+          <h3 class="panel-title"><el-icon><MagicStick /></el-icon>AI 分派建议预览</h3>
+
+          <div v-if="!preview && !previewLoading" class="preview-empty">
+            <div class="preview-empty-icon"><el-icon :size="28"><MagicStick /></el-icon></div>
+            <p>填写标题和描述后点击「预览 AI 建议」</p>
+            <span>预览只做计算，不落库，也不会自动替你选择分类。</span>
+          </div>
+
+          <div v-else-if="previewLoading" class="preview-empty">
+            <el-icon class="is-loading" :size="26"><Refresh /></el-icon>
+            <p>正在计算建议…</p>
+          </div>
+
+          <template v-else>
+            <el-alert
+              v-if="previewStale"
+              title="标题或描述已修改，以下预览基于修改前的内容，请重新点击「预览 AI 建议」"
+              type="warning"
+              :closable="false"
+              show-icon
+              class="mb12"
+            />
+            <el-alert
+              v-if="preview.lowConfidence"
+              title="低置信建议，请重点核对后提交"
+              type="warning"
+              :closable="false"
+              show-icon
+              class="mb12"
+            />
+            <el-alert
+              v-if="!preview.suggestedCategoryId && !preview.suggestedEngineerId"
+              title="未匹配到有效建议，请手动选择分类"
+              type="info"
+              :closable="false"
+              show-icon
+              class="mb12"
+            />
+
+            <div class="confidence-row">
+              <div>
+                <div class="muted small">综合置信度</div>
+                <div class="confidence-num" :class="{ 'text-warning': preview.lowConfidence }">
+                  {{ formatConfidence(preview.confidence) }}
+                </div>
+              </div>
+              <el-progress
+                :percentage="Math.max(0, Math.min(100, Math.round((Number(preview.confidence) || 0) * 100)))"
+                :show-text="false"
+                :stroke-width="10"
+                :color="preview.lowConfidence ? '#e09a3c' : '#00a8a0'"
+                class="confidence-bar"
+              />
+            </div>
+
+            <div class="suggest-grid">
+              <div class="suggest-box">
+                <div class="muted small">建议分类</div>
+                <div class="suggest-value">{{ preview.suggestedCategoryName || '—' }}</div>
+                <el-button
+                  v-if="preview.suggestedCategoryId"
+                  size="small"
+                  type="primary"
+                  plain
+                  :disabled="previewStale"
+                  @click="applyCategory"
+                >
+                  采用为工单分类
+                </el-button>
+                <span v-else class="muted small">无匹配分类</span>
+              </div>
+              <div class="suggest-box">
+                <div class="muted small">建议工程师</div>
+                <div class="suggest-value">{{ preview.suggestedEngineerName || '—' }}</div>
+                <div class="muted small">工程师得分 {{ formatScore(preview.engineerScore) }}</div>
+              </div>
+            </div>
+
+            <div v-if="preview.matchedKeywords?.length" class="kw-row">
+              <span class="muted small">命中关键词</span>
+              <el-tag v-for="k in preview.matchedKeywords" :key="k" size="small" effect="plain" round>
+                {{ k }}
+              </el-tag>
+            </div>
+
+            <div v-if="preview.reason" class="reason-box">
+              <span class="muted small">可解释理由</span>
+              <p>{{ preview.reason }}</p>
+            </div>
+
+            <el-collapse v-if="preview.candidates?.length" class="cand-collapse">
+              <el-collapse-item :title="`候选工程师（${preview.candidates.length}）`" name="cand">
+                <div v-for="c in preview.candidates" :key="c.engineerId" class="cand-item">
+                  <div class="cand-head">
+                    <strong>{{ c.name }}</strong>
+                    <span class="muted small">负载 {{ c.currentLoad }}/{{ c.capacity }}</span>
+                  </div>
+                  <div class="muted small">
+                    技能匹配 {{ formatScore(c.skillMatch) }} · 空闲度 {{ formatScore(c.idleRate) }} ·
+                    历史评分 {{ formatScore(c.historyScore) }} · 响应 {{ formatScore(c.responseScore) }} ·
+                    综合 {{ formatScore(c.engineerScore) }}
+                  </div>
+                </div>
+              </el-collapse-item>
+            </el-collapse>
+
+            <div class="preview-note">建议由规则引擎计算；提交后仍需调度员确认或人工派单，不会自动派单。</div>
+          </template>
+        </div>
+      </el-col>
+    </el-row>
+  </div>
+</template>
+
+<style scoped>
+.form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.preview-panel {
+  min-height: 380px;
+}
+
+.preview-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 42px 20px;
+  color: var(--g01-text-secondary);
+  gap: 8px;
+}
+
+.preview-empty p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #475569;
+}
+
+.preview-empty span {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.preview-empty-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 9%, #ffffff);
+  margin-bottom: 4px;
+}
+
+.confidence-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.confidence-num {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--c-primary-2);
+  line-height: 1.2;
+}
+
+.confidence-bar {
+  flex: 1;
+}
+
+.suggest-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.suggest-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.suggest-value {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.kw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.reason-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f7fafb;
+  border-left: 3px solid var(--c-primary);
+  margin-bottom: 12px;
+}
+
+.reason-box p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #334155;
+  word-break: break-word;
+}
+
+.cand-collapse {
+  margin-top: 4px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.cand-collapse :deep(.el-collapse-item__header) {
+  padding: 0 12px;
+  height: 40px;
+  font-size: 13px;
+  border-bottom: none;
+}
+
+.cand-collapse :deep(.el-collapse-item__wrap) {
+  border-bottom: none;
+}
+
+.cand-collapse :deep(.el-collapse-item__content) {
+  padding: 0 12px 12px;
+}
+
+.cand-item {
+  padding: 8px 0;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.cand-item:first-child {
+  border-top: none;
+}
+
+.cand-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+
+.preview-note {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.6;
+}
+</style>
