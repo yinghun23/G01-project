@@ -62,6 +62,9 @@ public class TicketWriteService {
         // 3. 状态机闸门
         stateMachine.require(from, to, cmd.getOperation(), cmd.getRole());
 
+        // 3.5 归属校验（防水平越权）：工程师只能操作派给自己的工单，验收只能由提交人本人完成
+        checkOwnership(cmd, current);
+
         Long ticketId;
         int newVersion;
 
@@ -118,6 +121,37 @@ public class TicketWriteService {
         }
 
         return TicketWriteResult.ok(ticketId, to, newVersion);
+    }
+
+    /**
+     * 数据归属校验。
+     * <p>角色校验只回答"这类人能做什么"，这里回答"这个人能操作哪张单"：
+     * 接单/提交结果/追加记录必须是该工单的 assignee；验收/返工必须是 reporter（调度员除外）。</p>
+     */
+    private void checkOwnership(TicketCommand cmd, TicketRow current) {
+        if (current == null || cmd.getRole() == null || cmd.getOperatorId() == null) {
+            return;
+        }
+        TicketOperation op = cmd.getOperation();
+        boolean engineerAction = op == TicketOperation.ACCEPT
+                || op == TicketOperation.SUBMIT_RESULT
+                || op == TicketOperation.APPEND_RECORD;
+        if (engineerAction) {
+            if (!cmd.getOperatorId().equals(current.getAssigneeId())) {
+                throw new ForbiddenException("该工单未派给你，无权执行「" + op.getCode() + "」");
+            }
+            return;
+        }
+        boolean reporterAction = op == TicketOperation.ACCEPTANCE_PASS
+                || op == TicketOperation.ACCEPTANCE_REJECT;
+        if (reporterAction) {
+            if (cmd.getRole() == TicketRole.DISPATCHER) {
+                return;
+            }
+            if (!cmd.getOperatorId().equals(current.getReporterId())) {
+                throw new ForbiddenException("只有提交人本人可以验收该工单");
+            }
+        }
     }
 
     /** 操作 → 唯一目标状态，与状态机矩阵严格一致。 */
@@ -200,5 +234,9 @@ public class TicketWriteService {
 
     public static final class ConflictException extends RuntimeException {
         public ConflictException(String message) { super(message); }
+    }
+
+    public static final class ForbiddenException extends RuntimeException {
+        public ForbiddenException(String message) { super(message); }
     }
 }

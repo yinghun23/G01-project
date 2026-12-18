@@ -97,6 +97,9 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
         try {
             return action.get();
         } catch (IllegalTransitionException e) {
+            // 非法流转属于业务规则不允许，按文档约定返回 400
+            throw new BizException(ResultCode.PARAM_ERROR, e.getMessage());
+        } catch (TicketWriteService.ForbiddenException e) {
             throw new BizException(ResultCode.FORBIDDEN, e.getMessage());
         } catch (TicketWriteService.ConflictException e) {
             throw new BizException(1000, e.getMessage());
