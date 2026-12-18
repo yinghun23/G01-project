@@ -1,6 +1,7 @@
 package com.g01.ticket.modules.ticket.write.controller;
 
 import com.g01.ticket.common.result.Result;
+import com.g01.ticket.modules.ticket.write.core.TicketCommand;
 import com.g01.ticket.modules.ticket.write.core.TicketOperation;
 import com.g01.ticket.modules.ticket.write.core.TicketRole;
 import com.g01.ticket.modules.ticket.write.core.TicketWriteResult;
