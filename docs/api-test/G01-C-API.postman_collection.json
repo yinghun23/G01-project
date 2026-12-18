@@ -1,0 +1,761 @@
+{
+  "info": {
+    "name": "G01-C 建议引擎 / 查询 / 统计（后端接口测试）",
+    "description": "覆盖 C 负责的 10 个接口：工单分页列表、我的工单、详情、状态日志、处理记录、建议预览、建议查询、统计概览、采纳率/驳回率、平均处理时长。先执行 01-03 登录，Token 会写入集合变量。依赖 C 的 5 状态 seed 数据。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "dispatcherToken",
+      "value": ""
+    },
+    {
+      "key": "engineerToken",
+      "value": ""
+    },
+    {
+      "key": "reporterToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 登录-调度员（前置）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"dispatcher01\", \"password\": \"Test@1234\"}"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登录成功并保存 token', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.code).to.eql(200);",
+              "  pm.expect(j.data.token).to.be.a('string');",
+              "  pm.collectionVariables.set('dispatcherToken', j.data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 登录-工程师（前置）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"engineer01\", \"password\": \"Test@1234\"}"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登录成功并保存 token', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.code).to.eql(200);",
+              "  pm.expect(j.data.token).to.be.a('string');",
+              "  pm.collectionVariables.set('engineerToken', j.data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 登录-提交人（前置）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"reporter01\", \"password\": \"Test@1234\"}"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登录成功并保存 token', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.code).to.eql(200);",
+              "  pm.expect(j.data.token).to.be.a('string');",
+              "  pm.collectionVariables.set('reporterToken', j.data.token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 工单分页列表-调度员（pageSize 收口）",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets?pageNum=1&pageSize=100"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('分页、数据范围和五状态分布正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.code).to.eql(200);",
+              "  pm.expect(j.data.total).to.eql(15);",
+              "  pm.expect(j.data.pageSize).to.eql(50);",
+              "  pm.expect(j.data.list.length).to.eql(15);",
+              "  const counts = j.data.list.reduce((m, x) => { m[x.status] = (m[x.status] || 0) + 1; return m; }, {});",
+              "  pm.expect(counts.CLOSED).to.eql(9);",
+              "  pm.expect(counts.PROCESSING).to.eql(3);",
+              "  pm.expect(counts.ASSIGNED).to.eql(1);",
+              "  pm.expect(counts.AI_SUGGESTED).to.eql(1);",
+              "  pm.expect(counts.SUBMITTED).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 我的工单-工程师（只看派给自己的）",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{engineerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/mine?pageNum=1&pageSize=50"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('工程师数据范围正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.total).to.eql(3);",
+              "  pm.expect(j.data.list.length).to.eql(3);",
+              "  pm.expect(j.data.list.every(x => x.assigneeId === 2)).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 我的工单-提交人（只看自己提交的）",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reporterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/mine?pageNum=1&pageSize=50"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('提交人数据范围正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.total).to.eql(7);",
+              "  pm.expect(j.data.list.every(x => x.reporterId === 6)).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 工单详情-提交人查看自己的工单",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reporterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/1"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('详情与手机号脱敏正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.id).to.eql(1);",
+              "  pm.expect(j.data.status).to.eql('CLOSED');",
+              "  pm.expect(j.data.reporterPhone).to.eql('138****0001');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 工单详情-提交人查看他人 → 403",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reporterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/2"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('水平越权被拒绝', () => {",
+              "  pm.response.to.have.status(403);",
+              "  pm.expect(pm.response.json().code).to.eql(403);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 状态日志时间线",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/7/status-logs"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态日志完整可追溯', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.length).to.eql(8);",
+              "  pm.expect(j.data[0].toStatus).to.eql('SUBMITTED');",
+              "  pm.expect(j.data[j.data.length - 1].toStatus).to.eql('CLOSED');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 处理记录",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/7/records"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('处理记录动作顺序正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.map(x => x.action)).to.eql(['SUBMIT', 'CONFIRM', 'FINISH', 'REWORK', 'FINISH', 'VERIFY']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 建议预览-提交人",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reporterToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/ai/suggest",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"教室空调不制冷，漏水\", \"description\": \"空调漏水，有异味。\"}"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('预览返回分类建议和候选工程师', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.suggestedCategoryId).to.eql(1);",
+              "  pm.expect(j.data.candidates.length).to.be.above(0);",
+              "  pm.expect(j.data.confidence).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 建议预览-工程师越权 → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{engineerToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/ai/suggest",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"教室空调不制冷\", \"description\": \"请尽快处理\"}"
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('工程师不能调用建议预览', () => {",
+              "  pm.response.to.have.status(403);",
+              "  pm.expect(pm.response.json().code).to.eql(403);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 建议查询-低置信待确认工单",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/14/suggestion"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('低置信建议与候选评分可查询', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.confidence).to.eql(0.497);",
+              "  pm.expect(j.data.lowConfidence).to.eql(true);",
+              "  pm.expect(j.data.suggestedCategoryId).to.eql(8);",
+              "  pm.expect(j.data.candidates.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 建议查询-引擎降级空建议",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets/15/suggestion"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('降级空建议返回空候选', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.confidence).to.eql(0);",
+              "  pm.expect(j.data.lowConfidence).to.eql(false);",
+              "  pm.expect(j.data.candidates.length).to.eql(0);",
+              "  pm.expect(j.data.suggestedCategoryId).to.be.undefined;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 统计概览-调度员",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stats/overview"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态看板与概览正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.totalTickets).to.eql(15);",
+              "  pm.expect(j.data.statusCounts.CLOSED).to.eql(9);",
+              "  pm.expect(j.data.statusCounts.PROCESSING).to.eql(3);",
+              "  pm.expect(j.data.statusCounts.ASSIGNED).to.eql(1);",
+              "  pm.expect(j.data.statusCounts.AI_SUGGESTED).to.eql(1);",
+              "  pm.expect(j.data.statusCounts.SUBMITTED).to.eql(1);",
+              "  pm.expect(j.data).to.not.have.property('manualAssignRate');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 建议采纳率与驳回率",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stats/adoption"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('全局和分组采纳率/驳回率正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.totalCount).to.eql(15);",
+              "  pm.expect(j.data.adoptedCount).to.eql(11);",
+              "  pm.expect(j.data.adoptionRate).to.eql(73.33);",
+              "  pm.expect(j.data.rejectedCount).to.eql(4);",
+              "  pm.expect(j.data.rejectionRate).to.eql(26.67);",
+              "  pm.expect(j.data.groups.length).to.eql(10);",
+              "  const ac = j.data.groups.find(g => g.categoryId === 1);",
+              "  pm.expect(ac.totalCount).to.eql(4);",
+              "  pm.expect(ac.adoptedCount).to.eql(3);",
+              "  pm.expect(ac.adoptionRate).to.eql(75);",
+              "  pm.expect(ac.rejectedCount).to.eql(1);",
+              "  pm.expect(ac.rejectionRate).to.eql(25);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 平均处理时长",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stats/duration"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('已关闭工单平均处理时长正确', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.closedCount).to.eql(9);",
+              "  pm.expect(j.data.groups.length).to.eql(10);",
+              "  pm.expect(j.data.avgMinutes).to.eql(211.22);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 统计接口-提交人越权 → 403",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{reporterToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/stats/overview"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('统计接口仅调度员可访问', () => {",
+              "  pm.response.to.have.status(403);",
+              "  pm.expect(pm.response.json().code).to.eql(403);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 工单列表-非法状态下拉 → 400",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets?status=NOT_A_STATUS"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('非法状态筛选被拒绝', () => {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().code).to.eql(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 工单列表-按 CLOSED 筛选",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{dispatcherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/tickets?status=CLOSED&pageNum=1&pageSize=50"
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态筛选生效', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const j = pm.response.json();",
+              "  pm.expect(j.data.total).to.eql(9);",
+              "  pm.expect(j.data.list.every(x => x.status === 'CLOSED')).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
