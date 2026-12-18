@@ -127,6 +127,36 @@ class TicketWriteServiceTest {
     }
 
     @Test
+    @DisplayName("防水平越权：非被派工程师不能接单/提交结果，非提交人不能验收")
+    void ownershipCheck() {
+        long id = submit();
+        service.execute(cmd(TicketOperation.AI_SUGGEST).ticket(id));
+        service.execute(cmd(TicketOperation.ASSIGN).ticket(id).operator(2L)
+                .role(TicketRole.DISPATCHER).target(5L));
+
+        // 不是被派的工程师（5L）不能接单
+        assertThrows(TicketWriteService.ForbiddenException.class, () -> service.execute(
+                cmd(TicketOperation.ACCEPT).ticket(id).operator(9L).role(TicketRole.ENGINEER)));
+
+        service.execute(cmd(TicketOperation.ACCEPT).ticket(id).operator(5L).role(TicketRole.ENGINEER));
+
+        // 非被派工程师不能提交处理结果
+        assertThrows(TicketWriteService.ForbiddenException.class, () -> service.execute(
+                cmd(TicketOperation.SUBMIT_RESULT).ticket(id).operator(9L)
+                        .role(TicketRole.ENGINEER).content("不是我处理的")));
+
+        // 不是提交人（1L）不能验收
+        assertThrows(TicketWriteService.ForbiddenException.class, () -> service.execute(
+                cmd(TicketOperation.ACCEPTANCE_PASS).ticket(id).operator(9L)
+                        .role(TicketRole.REPORTER)));
+
+        // 调度员可以验收（角色允许，不受 reporter 归属限制）
+        assertEquals(TicketStatus.CLOSED, service.execute(
+                cmd(TicketOperation.ACCEPTANCE_PASS).ticket(id).operator(2L)
+                        .role(TicketRole.DISPATCHER)).getStatus());
+    }
+
+    @Test
     @DisplayName("乐观锁：读出旧版本后并发更新被拒")
     void optimisticLock() {
         long id = submit();

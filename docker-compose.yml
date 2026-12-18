@@ -1,0 +1,57 @@
+# G01 智能工单分派助手 —— 三服务编排（MySQL + 后端 + 前端）
+# 用法：在本目录执行 docker compose up -d --build
+#   前端 http://localhost:5173
+#   后端 http://localhost:8080
+#   MySQL localhost:3306（root / g01root）
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: g01-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: g01root
+      MYSQL_DATABASE: g01_ticket
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./database:/docker-entrypoint-initdb.d:ro
+      - g01-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pg01root"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: g01-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: g01_ticket
+      DB_USER: root
+      DB_PASSWORD: g01root
+      JWT_SECRET: g01-compose-demo-secret-0123456789abcdef
+      CORS_ORIGINS: "http://localhost:5173,http://localhost:3000"
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: g01-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  g01-mysql-data:

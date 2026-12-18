@@ -62,7 +62,12 @@ public class CategoryServiceImpl extends ServiceImpl<TicketCategoryMapper, Ticke
     @Override
     public void delete(Long id) {
         detail(id);
-        removeById(id);
+        try {
+            removeById(id);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // 分类被工单引用时数据库外键会拒绝，转为可读的业务错误
+            throw new BizException(ResultCode.PARAM_ERROR, "该分类已被工单引用，无法删除");
+        }
         log.warn("删除工单分类 id={}", id);
     }
 

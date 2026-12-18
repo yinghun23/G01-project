@@ -35,9 +35,9 @@ public class TicketWriteController {
     @PostMapping("/submit")
     @RequireRole(RoleCode.REPORTER)
     @Operation(summary = "提交工单并生成AI建议", description = "提交后由C的建议引擎同步生成建议，状态 SUBMITTED → AI_SUGGESTED")
-    public Result<Void> submit(@Valid @RequestBody SubmitTicketDTO dto) {
-        facade.submitAndSuggest(dto.toCommand(), UserContext.getUserId());
-        return Result.ok();
+    public Result<Long> submit(@Valid @RequestBody SubmitTicketDTO dto) {
+        TicketWriteResult result = facade.submitAndSuggest(dto.toCommand(), UserContext.getUserId());
+        return Result.ok(result.getTicketId());
     }
 
     @PostMapping("/{id}/adopt")

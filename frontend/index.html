@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能工单分派助手</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 登录页 -->
+<div id="loginView" class="login-wrap">
+  <div class="login-card">
+    <h1>智能工单分派助手</h1>
+    <p class="sub">G01 · T09 · JavaWeb 期末项目</p>
+    <label>用户名
+      <input id="loginUsername" placeholder="如 reporter01" autocomplete="username">
+    </label>
+    <label>密码
+      <input id="loginPassword" type="password" placeholder="Test@1234" autocomplete="current-password">
+    </label>
+    <label>后端地址
+      <input id="loginApiBase" placeholder="http://localhost:8080">
+    </label>
+    <button id="loginBtn" class="btn primary">登录</button>
+    <div id="loginError" class="error"></div>
+    <div class="hint">
+      演示账号（密码均为 Test@1234）：<br>
+      提交人 reporter01 / reporter02<br>
+      工程师 engineer01 / engineer06（部分已离岗）<br>
+      调度员 dispatcher01
+    </div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="appView" hidden>
+  <header class="topbar">
+    <div class="brand">智能工单分派助手</div>
+    <nav id="nav" class="tabs"></nav>
+    <div class="userbox">
+      <span id="userInfo"></span>
+      <button id="logoutBtn" class="btn ghost">退出</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 工单列表 -->
+    <section id="listView" class="panel">
+      <div class="panel-head">
+        <h2 id="listTitle">工单列表</h2>
+        <div class="filters">
+          <select id="filterStatus">
+            <option value="">全部状态</option>
+            <option value="SUBMITTED">已提交</option>
+            <option value="AI_SUGGESTED">AI 建议</option>
+            <option value="ASSIGNED">已派单</option>
+            <option value="PROCESSING">处理中</option>
+            <option value="CLOSED">已关闭</option>
+          </select>
+          <input id="filterKeyword" placeholder="搜索标题 / 单号">
+          <button id="searchBtn" class="btn">查询</button>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>单号</th><th>标题</th><th>分类</th><th>状态</th>
+            <th>提交人</th><th>处理人</th><th>提交时间</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="ticketRows"></tbody>
+      </table>
+      <div id="pager" class="pager"></div>
+    </section>
+
+    <!-- 提交工单 -->
+    <section id="submitView" class="panel" hidden>
+      <div class="panel-head"><h2>提交工单</h2></div>
+      <form id="submitForm" class="form-grid">
+        <label>标题 <input id="fTitle" maxlength="100" required placeholder="如：3 号楼 502 空调不制冷"></label>
+        <label>地点 <input id="fLocation" maxlength="100" required placeholder="如：3 号教学楼 502"></label>
+        <label>分类 <select id="fCategory" required></select></label>
+        <label>优先级
+          <select id="fPriority">
+            <option value="1">低</option>
+            <option value="2" selected>中</option>
+            <option value="3">高</option>
+          </select>
+        </label>
+        <label class="full">问题描述
+          <textarea id="fDescription" rows="4" required placeholder="越具体，AI 分类与分派建议越准确"></textarea>
+        </label>
+        <div class="full">
+          <button type="submit" class="btn primary">提交工单</button>
+          <span id="submitHint" class="hint-inline"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- 统计 -->
+    <section id="statsView" class="panel" hidden>
+      <div class="panel-head"><h2>统计看板</h2><button id="refreshStats" class="btn">刷新</button></div>
+      <div id="statsContent" class="stats-grid"></div>
+    </section>
+  </main>
+
+  <!-- 弹窗 -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="modalTitle">工单详情</span>
+        <button id="modalClose" class="btn ghost">×</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
