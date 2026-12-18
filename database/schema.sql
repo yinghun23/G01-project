@@ -120,6 +120,7 @@ CREATE TABLE `ticket` (
     KEY `idx_reporter` (`reporter_id`),
     KEY `idx_assignee` (`assignee_id`),
     KEY `idx_create_time` (`create_time`),
+    KEY `idx_submit_time` (`submit_time`),
     KEY `idx_category_status` (`category_id`, `status`),
     CONSTRAINT `fk_ticket_category` FOREIGN KEY (`category_id`) REFERENCES `ticket_category` (`id`)
         ON DELETE RESTRICT ON UPDATE CASCADE,
