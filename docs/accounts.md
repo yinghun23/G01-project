@@ -62,3 +62,10 @@
 - 站内通知：顶栏铃铛显示未读角标（30 秒轮询），抽屉可查看消息、单条/全部已读，点击带工单的消息直接跳详情。派单、完工待验收、验收/返工、回收、强制关闭、新工单、注册待审核、审核结果都会自动产生消息；定时任务按 `ticket_category.sla_hours` 每分钟扫描超时未关闭工单，给调度员与处理人发「工单超时预警」，同一工单 24 小时内去重。接口：`/api/notifications`、`/unread-count`、`/{id}/read`、`/read-all`。
 - 验收评分闭环：提交人验收时打 1-5 分，写入 `ticket.score` 并按该工程师所有已评分工单重算 `engineer.avg_score`，AI 候选打分（历史评分权重）随真实表现变化。接口：`POST /api/tickets/{id}/verify` 增加可选 `score`。
 - 工单附件：提交页可暂存现场照片/文件，提交后自动上传；详情页可预览图片、下载、追加上传与删除（上传者或调度员）；本地磁盘存 UUID 文件名，经 JWT 与工单归属校验后按 blob 返回。接口：`/api/tickets/{ticketId}/attachments` 的 GET/POST、`/{attachmentId}` 的 GET/DELETE。
+
+## 账号管理与报表导出（本次新增）
+
+- 调度员左侧「账号管理」：全部账号列表（关键词/状态/角色筛选），可启用/禁用、改角色、重置密码；改为工程师时自动补建工程师档案；不能操作自己或待审核账号，且保护最后一个启用中的调度员。每次变更写入 `sys_user_audit_log` 并给本人发站内通知，「变更留痕」tab 可查。接口：`GET /api/users`、`PUT /api/users/{id}`。
+- 所有角色可在顶栏用户下拉点「修改密码」，校验原密码后更新，写留痕。接口：`POST /api/auth/password`。
+- 报表导出：调度员在「工单调度」点「导出 CSV」按当前筛选导出工单明细（含 AI 置信度、验收评分、SLA 超时判定等 19 列），在「统计看板」点「导出报表 CSV」导出概览/采纳率/平均处理时长三段汇总。CSV 为 UTF-8 BOM，Excel 双击可直接打开。接口：`GET /api/exports/tickets`、`GET /api/exports/stats`（单次最多 5000 条）。
+- `docs/api-doc/openapi-full.json`（50 paths）、`openapi.json`、`openapi-c.json` 与 4 个 Postman 集合已同步上述全部新接口。

@@ -9,7 +9,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/** 用户注册审核留痕：工程师注册后由调度员通过或拒绝，每次操作都落一条记录。 */
+/** 用户账号留痕：注册审核（APPROVE/REJECT）、启用禁用、角色变更、重置/修改密码，每次操作都落一条记录。 */
 @Data
 @TableName("sys_user_audit_log")
 public class SysUserAuditLog {

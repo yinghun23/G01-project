@@ -7,6 +7,7 @@ import {
   CircleClose,
   Clock,
   DataAnalysis,
+  Download,
   Refresh,
   Tickets,
   Timer,
@@ -14,6 +15,8 @@ import {
   Warning,
 } from '@element-plus/icons-vue'
 import { getAdoption, getDuration, getOverview } from '@/api/stats'
+import { downloadCsv, exportStatsCsv } from '@/api/users'
+import { ElMessage } from 'element-plus'
 import { STATUS_OPTIONS } from '@/constants/dict'
 import { formatMinutes, formatPercent } from '@/utils/format'
 import StatusTag from '@/components/StatusTag.vue'
@@ -25,6 +28,25 @@ const overview = ref(null)
 const adoption = ref(null)
 const duration = ref(null)
 const range = ref(null)
+const exporting = ref(false)
+
+async function exportStats() {
+  exporting.value = true
+  try {
+    const params = {}
+    if (Array.isArray(range.value) && range.value.length === 2) {
+      params.startTime = range.value[0]
+      params.endTime = range.value[1]
+    }
+    const blob = await exportStatsCsv(params)
+    downloadCsv(blob, `统计看板报表_${new Date().toISOString().slice(0, 10)}.csv`)
+    ElMessage.success('统计报表已导出（Excel 可直接打开）')
+  } catch (e) {
+    /* 拦截器已提示 */
+  } finally {
+    exporting.value = false
+  }
+}
 
 async function loadOverview() {
   loading.overview = true
@@ -126,7 +148,10 @@ onMounted(refreshAll)
         <h1 class="page-title">统计看板</h1>
         <p class="page-subtitle">概览 · 建议采纳率与驳回率 · 平均处理时长（仅调度员可访问）</p>
       </div>
-      <el-button :icon="Refresh" @click="refreshAll">刷新数据</el-button>
+      <div class="header-actions">
+        <el-button :icon="Download" :loading="exporting" @click="exportStats">导出报表 CSV</el-button>
+        <el-button :icon="Refresh" @click="refreshAll">刷新数据</el-button>
+      </div>
     </div>
 
     <!-- 概览：4 张指标卡 -->
@@ -321,6 +346,13 @@ onMounted(refreshAll)
 </template>
 
 <style scoped>
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -1,1 +1,1934 @@
-{"openapi":"3.0.1","info":{"title":"G01 智能工单分派助手 接口文档","description":"T09 选题：AI 分类与分派建议 + 人工确认 + 状态流转","contact":{"name":"G01 小组"},"version":"v1.0.0"},"servers":[{"url":"http://127.0.0.1:8080","description":"Generated server url"}],"security":[{"BearerAuth":[]}],"tags":[{"name":"01-认证","description":"注册、登录、当前用户、登出"}],"paths":{"/api/engineers/{id}/duty":{"put":{"tags":["03-主数据-工程师"],"summary":"切换在岗状态","description":"仅调度员；离岗后不再进入候选池","operationId":"updateDuty","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}},{"name":"onDuty","in":"query","required":true,"schema":{"type":"integer","format":"int32"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultVoid"}}}}}}},"/api/engineers/{id}/capacity":{"put":{"tags":["03-主数据-工程师"],"summary":"调整处理容量","description":"仅调度员；不能低于当前负载","operationId":"updateCapacity","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/EngineerCapacityDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultVoid"}}}}}}},"/api/categories/{id}":{"get":{"tags":["02-主数据-工单分类"],"summary":"分类详情","operationId":"detail_1","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultTicketCategory"}}}}}},"put":{"tags":["02-主数据-工单分类"],"summary":"修改分类","description":"仅调度员","operationId":"update","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CategoryDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultVoid"}}}}}},"delete":{"tags":["02-主数据-工单分类"],"summary":"删除分类","description":"仅调度员；被工单引用时数据库外键会拒绝删除","operationId":"delete","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultVoid"}}}}}}},"/api/categories":{"get":{"tags":["02-主数据-工单分类"],"summary":"分页查询分类","description":"所有登录用户可读，提交工单时需要选分类","operationId":"page_1","parameters":[{"name":"query","in":"query","required":true,"schema":{"$ref":"#/components/schemas/PageQuery"}},{"name":"keyword","in":"query","required":false,"schema":{"type":"string"}},{"name":"enabled","in":"query","required":false,"schema":{"type":"integer","format":"int32"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultPageResultTicketCategory"}}}}}},"post":{"tags":["02-主数据-工单分类"],"summary":"新增分类","description":"仅调度员","operationId":"create","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CategoryDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultVoid"}}}}}}},"/api/auth/register":{"post":{"tags":["01-认证"],"summary":"注册","description":"默认注册为提交人角色，密码 BCrypt 存储","operationId":"register","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RegisterDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultVoid"}}}}}}},"/api/auth/logout":{"post":{"tags":["01-认证"],"summary":"登出","description":"JWT 无状态，服务端仅记录日志","operationId":"logout","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultVoid"}}}}}}},"/api/auth/login":{"post":{"tags":["01-认证"],"summary":"登录","description":"返回 JWT，后续请求头携带 Authorization: Bearer {token}","operationId":"login","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/LoginDTO"}}},"required":true},"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultLoginVO"}}}}}}},"/api/health":{"get":{"tags":["99-系统"],"summary":"健康检查","description":"返回服务状态与数据库连通性；数据库不可用时 db=DOWN 但 HTTP 仍为 200","operationId":"health","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultMapStringObject"}}}}}}},"/api/engineers":{"get":{"tags":["03-主数据-工程师"],"summary":"分页查询工程师","description":"支持按姓名/技能/班组模糊搜索，按在岗与负载排序","operationId":"page","parameters":[{"name":"query","in":"query","required":true,"schema":{"$ref":"#/components/schemas/PageQuery"}},{"name":"keyword","in":"query","required":false,"schema":{"type":"string"}},{"name":"onDuty","in":"query","required":false,"schema":{"type":"integer","format":"int32"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultPageResultEngineer"}}}}}}},"/api/engineers/{id}":{"get":{"tags":["03-主数据-工程师"],"summary":"工程师详情","operationId":"detail","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer","format":"int64"}}],"responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultEngineer"}}}}}}},"/api/auth/me":{"get":{"tags":["01-认证"],"summary":"当前用户","description":"解析 Token 得到用户信息","operationId":"me","responses":{"200":{"description":"OK","content":{"*/*":{"schema":{"$ref":"#/components/schemas/ResultUserInfoVO"}}}}}}}},"components":{"schemas":{"ResultVoid":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"type":"object"},"timestamp":{"type":"integer","format":"int64"}}},"EngineerCapacityDTO":{"type":"object","properties":{"capacity":{"maximum":50,"minimum":1,"type":"integer","description":"可同时处理的工单上限","format":"int32","example":5}},"description":"工程师容量调整"},"CategoryDTO":{"required":["code","name"],"type":"object","properties":{"code":{"maxLength":30,"minLength":2,"pattern":"^[A-Z][A-Z0-9_]*$","type":"string","description":"分类编码","example":"AC"},"name":{"maxLength":50,"minLength":0,"type":"string","description":"分类名称","example":"空调制冷"},"defaultGroup":{"maxLength":50,"minLength":0,"type":"string","description":"默认处理组","example":"制冷组"},"slaHours":{"maximum":720,"minimum":1,"type":"integer","description":"SLA 小时数","format":"int32","example":24},"keywords":{"maxLength":255,"minLength":0,"type":"string","description":"匹配关键词，逗号分隔","example":"空调,不制冷,漏水"},"sortNo":{"type":"integer","description":"排序号","format":"int32","example":1},"enabled":{"type":"integer","description":"是否启用：1 启用 0 停用","format":"int32","example":1}},"description":"工单分类新增/修改"},"RegisterDTO":{"required":["password","realName","username"],"type":"object","properties":{"username":{"maxLength":50,"minLength":4,"pattern":"^[a-zA-Z][a-zA-Z0-9_]{3,49}$","type":"string","description":"用户名","example":"reporter09"},"password":{"maxLength":32,"minLength":8,"pattern":"^(?=.*[A-Za-z])(?=.*\\d).+$","type":"string","description":"密码，至少 8 位且包含字母和数字","example":"Test@1234"},"realName":{"maxLength":50,"minLength":0,"type":"string","description":"姓名","example":"张三"},"phone":{"pattern":"^1[3-9]\\d{9}$","type":"string","description":"手机号（模拟数据）","example":"13800000001"},"dept":{"maxLength":50,"minLength":0,"type":"string","description":"部门/院系","example":"计算机学院"}},"description":"注册请求"},"LoginDTO":{"required":["password","username"],"type":"object","properties":{"username":{"maxLength":50,"minLength":4,"type":"string","description":"用户名","example":"dispatcher01"},"password":{"maxLength":32,"minLength":6,"type":"string","description":"密码","example":"Test@1234"}},"description":"登录请求"},"LoginVO":{"type":"object","properties":{"token":{"type":"string","description":"JWT 令牌"},"tokenType":{"type":"string","description":"令牌类型，固定 Bearer"},"expiresIn":{"type":"integer","description":"有效期（秒）","format":"int64"},"user":{"$ref":"#/components/schemas/UserInfoVO"}},"description":"登录响应"},"ResultLoginVO":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"$ref":"#/components/schemas/LoginVO"},"timestamp":{"type":"integer","format":"int64"}}},"UserInfoVO":{"type":"object","properties":{"id":{"type":"integer","description":"用户 id","format":"int64"},"username":{"type":"string","description":"用户名"},"realName":{"type":"string","description":"姓名"},"role":{"type":"string","description":"角色编码：REPORTER / ENGINEER / DISPATCHER"},"roleLabel":{"type":"string","description":"角色名称"},"dept":{"type":"string","description":"部门"}},"description":"当前登录用户信息"},"ResultMapStringObject":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"type":"object","additionalProperties":{"type":"object"}},"timestamp":{"type":"integer","format":"int64"}}},"PageQuery":{"type":"object","properties":{"pageNum":{"minimum":1,"type":"integer","format":"int64"},"pageSize":{"maximum":100,"minimum":1,"type":"integer","format":"int64"}}},"Engineer":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"userId":{"type":"integer","format":"int64"},"name":{"type":"string"},"groupName":{"type":"string"},"skills":{"type":"string"},"capacity":{"type":"integer","format":"int32"},"currentLoad":{"type":"integer","format":"int32"},"onDuty":{"type":"integer","format":"int32"},"avgScore":{"type":"number"},"createTime":{"type":"string","format":"date-time"},"updateTime":{"type":"string","format":"date-time"}}},"PageResultEngineer":{"type":"object","properties":{"total":{"type":"integer","format":"int64"},"pageNum":{"type":"integer","format":"int64"},"pageSize":{"type":"integer","format":"int64"},"list":{"type":"array","items":{"$ref":"#/components/schemas/Engineer"}}}},"ResultPageResultEngineer":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"$ref":"#/components/schemas/PageResultEngineer"},"timestamp":{"type":"integer","format":"int64"}}},"ResultEngineer":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"$ref":"#/components/schemas/Engineer"},"timestamp":{"type":"integer","format":"int64"}}},"PageResultTicketCategory":{"type":"object","properties":{"total":{"type":"integer","format":"int64"},"pageNum":{"type":"integer","format":"int64"},"pageSize":{"type":"integer","format":"int64"},"list":{"type":"array","items":{"$ref":"#/components/schemas/TicketCategory"}}}},"ResultPageResultTicketCategory":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"$ref":"#/components/schemas/PageResultTicketCategory"},"timestamp":{"type":"integer","format":"int64"}}},"TicketCategory":{"type":"object","properties":{"id":{"type":"integer","format":"int64"},"code":{"type":"string"},"name":{"type":"string"},"defaultGroup":{"type":"string"},"slaHours":{"type":"integer","format":"int32"},"keywords":{"type":"string"},"sortNo":{"type":"integer","format":"int32"},"enabled":{"type":"integer","format":"int32"},"createTime":{"type":"string","format":"date-time"}}},"ResultTicketCategory":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"$ref":"#/components/schemas/TicketCategory"},"timestamp":{"type":"integer","format":"int64"}}},"ResultUserInfoVO":{"type":"object","properties":{"code":{"type":"integer","format":"int32"},"message":{"type":"string"},"data":{"$ref":"#/components/schemas/UserInfoVO"},"timestamp":{"type":"integer","format":"int64"}}}},"securitySchemes":{"BearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}}},"x-openapi":{"x-setting":{"customCode":200,"language":"zh-CN","enableSwaggerModels":true,"swaggerModelName":"Swagger Models","enableReloadCacheParameter":false,"enableAfterScript":true,"enableDocumentManage":true,"enableVersion":false,"enableRequestCache":true,"enableFilterMultipartApis":false,"enableFilterMultipartApiMethodType":"POST","enableHost":false,"enableHostText":"","enableDynamicParameter":false,"enableDebug":true,"enableFooter":true,"enableFooterCustom":false,"enableSearch":true,"enableOpenApi":true,"enableHomeCustom":false,"enableGroup":true,"enableResponseCode":true},"x-markdownFiles":[]}}
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "G01 智能工单分派助手 接口文档",
+    "description": "T09 选题：AI 分类与分派建议 + 人工确认 + 状态流转",
+    "contact": {
+      "name": "G01 小组"
+    },
+    "version": "v1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080",
+      "description": "Generated server url"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "07-统计",
+      "description": "概览看板、建议采纳率/驳回率、平均处理时长"
+    },
+    {
+      "name": "09-工单附件",
+      "description": "报修图片/文件上传、列表、下载与删除"
+    },
+    {
+      "name": "05-工单查询",
+      "description": "分页多条件列表、我的工单、详情、状态日志、处理记录"
+    },
+    {
+      "name": "01-认证",
+      "description": "注册、登录、当前用户、登出"
+    },
+    {
+      "name": "08-站内通知",
+      "description": "消息列表、未读数、标记已读"
+    },
+    {
+      "name": "07-工单写流程",
+      "description": "B：提交/建议/派单/接单/处理/验收/返工/强关"
+    },
+    {
+      "name": "06-分派建议",
+      "description": "建议预览、最新建议与候选工程师评分"
+    }
+  ],
+  "paths": {
+    "/api/users/{id}": {
+      "put": {
+        "tags": [
+          "01-认证-账号管理"
+        ],
+        "summary": "管理账号",
+        "description": "一次可提交 status / roleCode / newPassword 中任意组合；每次变更都写审核留痕；不能操作自己或待审核账号",
+        "operationId": "manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserManageDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engineers/{id}/duty": {
+      "put": {
+        "tags": [
+          "03-主数据-工程师"
+        ],
+        "summary": "切换在岗状态",
+        "description": "仅调度员；离岗后不再进入候选池",
+        "operationId": "updateDuty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "onDuty",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engineers/{id}/capacity": {
+      "put": {
+        "tags": [
+          "03-主数据-工程师"
+        ],
+        "summary": "调整处理容量",
+        "description": "仅调度员；不能低于当前负载",
+        "operationId": "updateCapacity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineerCapacityDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engineers/{id}/assessment": {
+      "put": {
+        "tags": [
+          "03-主数据-工程师"
+        ],
+        "summary": "调整能力与评价",
+        "description": "仅调度员；评价分参与 AI 候选打分，每次调整写入留痕",
+        "operationId": "updateAssessment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentUpdateDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories/{id}": {
+      "get": {
+        "tags": [
+          "02-主数据-工单分类"
+        ],
+        "summary": "分类详情",
+        "operationId": "detail_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultTicketCategory"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "02-主数据-工单分类"
+        ],
+        "summary": "修改分类",
+        "description": "仅调度员",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "02-主数据-工单分类"
+        ],
+        "summary": "删除分类",
+        "description": "仅调度员；被工单引用时数据库外键会拒绝删除",
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}/reject": {
+      "post": {
+        "tags": [
+          "01-认证-账号审核"
+        ],
+        "summary": "审核拒绝",
+        "description": "账号置为禁用，并记录拒绝原因",
+        "operationId": "reject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditRejectDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/{id}/approve": {
+      "post": {
+        "tags": [
+          "01-认证-账号审核"
+        ],
+        "summary": "审核通过",
+        "description": "启用账号；工程师账号自动补建工程师档案",
+        "operationId": "approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditApproveDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "tags": [
+          "02-主数据-工单分类"
+        ],
+        "summary": "分页查询分类",
+        "description": "所有登录用户可读，提交工单时需要选分类",
+        "operationId": "page_1",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PageQuery"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPageResultTicketCategory"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "02-主数据-工单分类"
+        ],
+        "summary": "新增分类",
+        "description": "仅调度员",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "01-认证"
+        ],
+        "summary": "注册",
+        "description": "默认注册为提交人角色，密码 BCrypt 存储",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/password": {
+      "post": {
+        "tags": [
+          "01-认证"
+        ],
+        "summary": "修改密码",
+        "description": "本人校验原密码后修改，写账号留痕；新密码需 8-32 位且含字母与数字",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "01-认证"
+        ],
+        "summary": "登出",
+        "description": "JWT 无状态，服务端仅记录日志",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "01-认证"
+        ],
+        "summary": "登录",
+        "description": "返回 JWT，后续请求头携带 Authorization: Bearer {token}",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultLoginVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "01-认证-账号管理"
+        ],
+        "summary": "账号列表",
+        "description": "支持关键词、状态、角色筛选，不返回密码",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "description": "用户名/姓名关键词",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "用户名/姓名关键词"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "状态：1 启用，0 禁用，2 待审核",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "状态：1 启用，0 禁用，2 待审核"
+            }
+          },
+          {
+            "name": "roleCode",
+            "in": "query",
+            "description": "角色：REPORTER / ENGINEER / DISPATCHER",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "角色：REPORTER / ENGINEER / DISPATCHER"
+            }
+          },
+          {
+            "name": "pageNum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPageResultUserManageVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/pending": {
+      "get": {
+        "tags": [
+          "01-认证-账号审核"
+        ],
+        "summary": "待审核账号列表",
+        "description": "工程师注册后 status=2，状态显示为「待审核」",
+        "operationId": "pending",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListPendingUserVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/users/audit-logs": {
+      "get": {
+        "tags": [
+          "01-认证-账号审核"
+        ],
+        "summary": "审核留痕",
+        "description": "最近 100 条审核记录",
+        "operationId": "logs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListSysUserAuditLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "99-系统"
+        ],
+        "summary": "健康检查",
+        "description": "返回服务状态与数据库连通性；数据库不可用时 db=DOWN 但 HTTP 仍为 200",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engineers": {
+      "get": {
+        "tags": [
+          "03-主数据-工程师"
+        ],
+        "summary": "分页查询工程师",
+        "description": "支持按姓名/技能/班组模糊搜索，按在岗与负载排序",
+        "operationId": "page",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PageQuery"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "onDuty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultPageResultEngineer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engineers/{id}": {
+      "get": {
+        "tags": [
+          "03-主数据-工程师"
+        ],
+        "summary": "工程师详情",
+        "operationId": "detail_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultEngineer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engineers/{id}/assessments": {
+      "get": {
+        "tags": [
+          "03-主数据-工程师"
+        ],
+        "summary": "能力评估历史",
+        "description": "调度员可看全部，工程师仅能看自己",
+        "operationId": "assessments",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultListEngineerAssessmentLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/engineers/me": {
+      "get": {
+        "tags": [
+          "03-主数据-工程师"
+        ],
+        "summary": "我的能力档案",
+        "description": "仅工程师；含能力等级、从业年限、评语、评估留痕与工作量统计",
+        "operationId": "myProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultEngineerProfileVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "01-认证"
+        ],
+        "summary": "当前用户",
+        "description": "解析 Token 得到用户信息",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultUserInfoVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AssessmentUpdateDTO": {
+        "type": "object",
+        "properties": {
+          "skillLevel": {
+            "pattern": "JUNIOR|MIDDLE|SENIOR|EXPERT",
+            "type": "string",
+            "description": "能力等级 JUNIOR/MIDDLE/SENIOR/EXPERT"
+          },
+          "experienceYears": {
+            "maximum": 50,
+            "minimum": 0,
+            "type": "integer",
+            "description": "从业年限",
+            "format": "int32"
+          },
+          "skills": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string",
+            "description": "技能编码，逗号分隔；不传表示不修改"
+          },
+          "assessmentScore": {
+            "maximum": 5.0,
+            "exclusiveMaximum": false,
+            "minimum": 0.0,
+            "exclusiveMinimum": false,
+            "type": "number",
+            "description": "能力评价分 0-5，参与 AI 候选打分"
+          },
+          "evaluation": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string",
+            "description": "调度员评语"
+          }
+        },
+        "description": "工程师能力评估调整"
+      },
+      "AuditApproveDTO": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "所属班组",
+            "example": "制冷组"
+          },
+          "skills": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string",
+            "description": "技能编码，逗号分隔",
+            "example": "AC,ELEC"
+          },
+          "skillLevel": {
+            "maxLength": 20,
+            "minLength": 0,
+            "type": "string",
+            "description": "能力等级 JUNIOR/MIDDLE/SENIOR/EXPERT",
+            "example": "JUNIOR"
+          }
+        },
+        "description": "审核通过请求（可选参数）"
+      },
+      "AuditRejectDTO": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string",
+            "description": "拒绝原因",
+            "example": "信息不完整，请补充后重新注册"
+          }
+        },
+        "description": "审核拒绝请求"
+      },
+      "CategoryDTO": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "maxLength": 30,
+            "minLength": 2,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "type": "string",
+            "description": "分类编码",
+            "example": "AC"
+          },
+          "name": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "分类名称",
+            "example": "空调制冷"
+          },
+          "defaultGroup": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "默认处理组",
+            "example": "制冷组"
+          },
+          "slaHours": {
+            "maximum": 720,
+            "minimum": 1,
+            "type": "integer",
+            "description": "SLA 小时数",
+            "format": "int32",
+            "example": 24
+          },
+          "keywords": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string",
+            "description": "匹配关键词，逗号分隔",
+            "example": "空调,不制冷,漏水"
+          },
+          "sortNo": {
+            "type": "integer",
+            "description": "排序号",
+            "format": "int32",
+            "example": 1
+          },
+          "enabled": {
+            "type": "integer",
+            "description": "是否启用：1 启用 0 停用",
+            "format": "int32",
+            "example": 1
+          }
+        },
+        "description": "工单分类新增/修改"
+      },
+      "Engineer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "groupName": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "currentLoad": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "onDuty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avgScore": {
+            "type": "number"
+          },
+          "experienceYears": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skillLevel": {
+            "type": "string"
+          },
+          "evaluation": {
+            "type": "string"
+          },
+          "assessmentScore": {
+            "type": "number"
+          },
+          "assessmentTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updateTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EngineerAssessmentLog": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "engineerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "skillLevelBefore": {
+            "type": "string"
+          },
+          "skillLevelAfter": {
+            "type": "string"
+          },
+          "assessmentScoreBefore": {
+            "type": "number"
+          },
+          "assessmentScoreAfter": {
+            "type": "number"
+          },
+          "experienceYearsBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "experienceYearsAfter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skillsBefore": {
+            "type": "string"
+          },
+          "skillsAfter": {
+            "type": "string"
+          },
+          "evaluation": {
+            "type": "string"
+          },
+          "changeSummary": {
+            "type": "string"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EngineerCapacityDTO": {
+        "type": "object",
+        "properties": {
+          "capacity": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer",
+            "description": "可同时处理的工单上限",
+            "format": "int32",
+            "example": 5
+          }
+        },
+        "description": "工程师容量调整"
+      },
+      "EngineerProfileVO": {
+        "type": "object",
+        "properties": {
+          "engineer": {
+            "$ref": "#/components/schemas/Engineer"
+          },
+          "assessments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineerAssessmentLog"
+            }
+          },
+          "totalTickets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finishedTickets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "processingTickets": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LoginDTO": {
+        "required": [
+          "password",
+          "username"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 50,
+            "minLength": 4,
+            "type": "string",
+            "description": "用户名",
+            "example": "dispatcher01"
+          },
+          "password": {
+            "maxLength": 32,
+            "minLength": 6,
+            "type": "string",
+            "description": "密码",
+            "example": "Test@1234"
+          }
+        },
+        "description": "登录请求"
+      },
+      "LoginVO": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT 令牌"
+          },
+          "tokenType": {
+            "type": "string",
+            "description": "令牌类型，固定 Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "有效期（秒）",
+            "format": "int64"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserInfoVO"
+          }
+        },
+        "description": "登录响应"
+      },
+      "PageQuery": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "minimum": 1,
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResultEngineer": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Engineer"
+            }
+          }
+        }
+      },
+      "PageResultTicketCategory": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketCategory"
+            }
+          }
+        }
+      },
+      "PageResultUserManageVO": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserManageVO"
+            }
+          }
+        }
+      },
+      "PasswordChangeDTO": {
+        "required": [
+          "newPassword",
+          "oldPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "oldPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "maxLength": 32,
+            "minLength": 8,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$",
+            "type": "string",
+            "description": "新密码，至少 8 位且包含字母和数字",
+            "example": "Test@1234"
+          }
+        },
+        "description": "本人修改密码"
+      },
+      "PendingUserVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "dept": {
+            "type": "string"
+          },
+          "roleCode": {
+            "type": "string"
+          },
+          "roleLabel": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "description": "状态：2 待审核",
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": "string",
+            "description": "状态名称：待审核"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "待审核账号"
+      },
+      "RegisterDTO": {
+        "required": [
+          "password",
+          "realName",
+          "username"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 50,
+            "minLength": 4,
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_]{3,49}$",
+            "type": "string",
+            "description": "用户名",
+            "example": "reporter09"
+          },
+          "password": {
+            "maxLength": 32,
+            "minLength": 8,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$",
+            "type": "string",
+            "description": "密码，至少 8 位且包含字母和数字",
+            "example": "Test@1234"
+          },
+          "realName": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "姓名",
+            "example": "张三"
+          },
+          "phone": {
+            "pattern": "^1[3-9]\\d{9}$",
+            "type": "string",
+            "description": "手机号（模拟数据）",
+            "example": "13800000001"
+          },
+          "roleCode": {
+            "pattern": "REPORTER|ENGINEER",
+            "type": "string",
+            "description": "注册角色：REPORTER 提交人（直接启用）/ ENGINEER 工程师（待调度员审核）",
+            "example": "ENGINEER"
+          },
+          "dept": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "部门/院系",
+            "example": "计算机学院"
+          }
+        },
+        "description": "注册请求"
+      },
+      "ResultEngineer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Engineer"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultEngineerProfileVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EngineerProfileVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListEngineerAssessmentLog": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineerAssessmentLog"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListPendingUserVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingUserVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListSysUserAuditLog": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SysUserAuditLog"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultLoginVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LoginVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultMapStringObject": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultPageResultEngineer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultEngineer"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultPageResultTicketCategory": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultTicketCategory"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultPageResultUserManageVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultUserManageVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultTicketCategory": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketCategory"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultUserInfoVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserInfoVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SysUserAuditLog": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TicketCategory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultGroup": {
+            "type": "string"
+          },
+          "slaHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keywords": {
+            "type": "string"
+          },
+          "sortNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UserInfoVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "用户 id",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string",
+            "description": "用户名"
+          },
+          "realName": {
+            "type": "string",
+            "description": "姓名"
+          },
+          "role": {
+            "type": "string",
+            "description": "角色编码：REPORTER / ENGINEER / DISPATCHER"
+          },
+          "roleLabel": {
+            "type": "string",
+            "description": "角色名称"
+          },
+          "dept": {
+            "type": "string",
+            "description": "部门"
+          },
+          "status": {
+            "type": "integer",
+            "description": "账号状态：1 启用，0 禁用，2 待审核",
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": "string",
+            "description": "账号状态名称"
+          }
+        },
+        "description": "当前登录用户信息"
+      },
+      "UserManageDTO": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "description": "状态：1 启用，0 禁用（待审核账号请走审核接口）",
+            "format": "int32"
+          },
+          "roleCode": {
+            "pattern": "REPORTER|ENGINEER|DISPATCHER",
+            "type": "string",
+            "description": "角色：REPORTER / ENGINEER / DISPATCHER"
+          },
+          "newPassword": {
+            "maxLength": 32,
+            "minLength": 8,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$",
+            "type": "string",
+            "description": "重置后的新密码，留空表示不重置",
+            "example": "Test@1234"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "操作备注，写入留痕"
+          }
+        },
+        "description": "账号管理请求"
+      },
+      "UserManageVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "dept": {
+            "type": "string"
+          },
+          "roleCode": {
+            "type": "string"
+          },
+          "roleLabel": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "hasEngineerProfile": {
+            "type": "boolean",
+            "description": "是否有工程师档案"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updateTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "账号管理列表项（不含密码）"
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "x-openapi": {
+    "x-setting": {
+      "customCode": 200,
+      "language": "zh-CN",
+      "enableSwaggerModels": true,
+      "swaggerModelName": "Swagger Models",
+      "enableReloadCacheParameter": false,
+      "enableAfterScript": true,
+      "enableDocumentManage": true,
+      "enableVersion": false,
+      "enableRequestCache": true,
+      "enableFilterMultipartApis": false,
+      "enableFilterMultipartApiMethodType": "POST",
+      "enableHost": false,
+      "enableHostText": "",
+      "enableDynamicParameter": false,
+      "enableDebug": true,
+      "enableFooter": true,
+      "enableFooterCustom": false,
+      "enableSearch": true,
+      "enableOpenApi": true,
+      "enableHomeCustom": false,
+      "enableGroup": true,
+      "enableResponseCode": true
+    },
+    "x-markdownFiles": []
+  }
+}

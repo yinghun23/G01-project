@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -18,6 +18,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { ROLE_HOME, ROLE_LABEL } from '@/constants/dict'
 import { getNotifications, getUnreadCount, markAllRead, markRead } from '@/api/notifications'
+import { changePassword } from '@/api/users'
 import { formatDateTime } from '@/utils/format'
 
 const NOTICE_LABEL = {
@@ -51,6 +52,7 @@ const MENUS = {
     { path: '/dispatcher/stats', title: '统计看板', icon: DataAnalysis },
     { path: '/dispatcher/master', title: '主数据', icon: Setting },
     { path: '/dispatcher/audit', title: '账号审核', icon: User },
+    { path: '/dispatcher/users', title: '账号管理', icon: Setting },
   ],
   ENGINEER: [
     { path: '/engineer/tickets', title: '我的任务', icon: List },
@@ -162,7 +164,39 @@ function goHome() {
   router.push(homePath.value)
 }
 
+const pwdDialog = reactive({ visible: false, submitting: false, oldPassword: '', newPassword: '', confirmPassword: '' })
+
+function openPassword() {
+  pwdDialog.oldPassword = ''
+  pwdDialog.newPassword = ''
+  pwdDialog.confirmPassword = ''
+  pwdDialog.visible = true
+}
+
+async function submitPassword() {
+  if (pwdDialog.newPassword !== pwdDialog.confirmPassword) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  if (!/^(?=.*[A-Za-z])(?=.*\d).{8,32}$/.test(pwdDialog.newPassword)) {
+    ElMessage.warning('新密码需 8-32 位且包含字母和数字')
+    return
+  }
+  pwdDialog.submitting = true
+  try {
+    await changePassword({ oldPassword: pwdDialog.oldPassword, newPassword: pwdDialog.newPassword })
+    ElMessage.success('密码修改成功，请妥善保管')
+    pwdDialog.visible = false
+  } finally {
+    pwdDialog.submitting = false
+  }
+}
+
 async function handleCommand(cmd) {
+  if (cmd === 'password') {
+    openPassword()
+    return
+  }
   if (cmd !== 'logout') return
   try {
     await ElMessageBox.confirm('确定要退出当前账号吗？', '退出登录', {
@@ -247,7 +281,8 @@ async function handleCommand(cmd) {
                     <div class="dd-sub">{{ auth.user?.dept || '—' }} · {{ auth.user?.roleLabel || roleLabel }}</div>
                   </div>
                 </el-dropdown-item>
-                <el-dropdown-item divided command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
+                <el-dropdown-item divided command="password" :icon="EditPen">修改密码</el-dropdown-item>
+                <el-dropdown-item command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -284,6 +319,25 @@ async function handleCommand(cmd) {
         </div>
       </div>
     </el-drawer>
+
+    <!-- 本人修改密码 -->
+    <el-dialog v-model="pwdDialog.visible" title="修改密码" width="420px" destroy-on-close>
+      <el-form label-position="top" @keyup.enter="submitPassword">
+        <el-form-item label="原密码">
+          <el-input v-model="pwdDialog.oldPassword" type="password" show-password clearable />
+        </el-form-item>
+        <el-form-item label="新密码（8-32 位，含字母和数字）">
+          <el-input v-model="pwdDialog.newPassword" type="password" show-password clearable />
+        </el-form-item>
+        <el-form-item label="确认新密码">
+          <el-input v-model="pwdDialog.confirmPassword" type="password" show-password clearable />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pwdDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="pwdDialog.submitting" @click="submitPassword">确认修改</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

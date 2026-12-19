@@ -73,6 +73,11 @@ const routes = [
         meta: { roles: ['DISPATCHER'], title: '账号审核' },
       },
       {
+        path: 'dispatcher/users',
+        component: () => import('@/views/dispatcher/UserManage.vue'),
+        meta: { roles: ['DISPATCHER'], title: '账号管理' },
+      },
+      {
         path: 'tickets/:id',
         component: () => import('@/views/TicketDetail.vue'),
         meta: { roles: ['REPORTER', 'ENGINEER', 'DISPATCHER'], title: '工单详情' },

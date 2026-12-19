@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Refresh, Search } from '@element-plus/icons-vue'
+import { Download, Refresh, Search } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { getTickets } from '@/api/tickets'
+import { downloadCsv, exportTicketsCsv } from '@/api/users'
 import { getCategories } from '@/api/master'
 import { getOverview } from '@/api/stats'
 import { PRIORITY_OPTIONS, STATUS_META, STATUS_OPTIONS } from '@/constants/dict'
@@ -39,6 +41,22 @@ const statusChips = computed(() =>
 )
 
 const totalTickets = computed(() => Number(overview.value?.totalTickets ?? 0))
+
+const exporting = ref(false)
+
+async function exportTickets() {
+  exporting.value = true
+  try {
+    const { pageNum, pageSize, ...filtersOnly } = buildParams()
+    const blob = await exportTicketsCsv(filtersOnly)
+    downloadCsv(blob, `工单明细报表_${new Date().toISOString().slice(0, 10)}.csv`)
+    ElMessage.success('工单明细已导出（Excel 可直接打开）')
+  } catch (e) {
+    /* 拦截器已提示 */
+  } finally {
+    exporting.value = false
+  }
+}
 
 function buildParams() {
   const params = { pageNum: pagination.pageNum, pageSize: pagination.pageSize }
@@ -139,7 +157,10 @@ watch(
         <h1 class="page-title">工单调度</h1>
         <p class="page-subtitle">全量工单 · 多条件分页查询；点击行进入详情进行采纳/驳回/派单</p>
       </div>
-      <el-button :icon="Refresh" @click="handleReset">刷新重置</el-button>
+      <div class="header-actions">
+        <el-button :icon="Download" :loading="exporting" @click="exportTickets">导出 CSV</el-button>
+        <el-button :icon="Refresh" @click="handleReset">刷新重置</el-button>
+      </div>
     </div>
 
     <div v-if="overview" class="status-chips">
@@ -229,6 +250,13 @@ watch(
 </template>
 
 <style scoped>
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .status-chips {
   display: flex;
   flex-wrap: wrap;
