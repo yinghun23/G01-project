@@ -14,6 +14,8 @@ USE `g01_ticket`;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `sys_notification`;
+DROP TABLE IF EXISTS `ticket_attachment`;
 DROP TABLE IF EXISTS `sys_user_audit_log`;
 DROP TABLE IF EXISTS `engineer_assessment_log`;
 DROP TABLE IF EXISTS `ai_suggestion`;
@@ -156,6 +158,7 @@ CREATE TABLE `ticket` (
     `assignee_id`  bigint unsigned          DEFAULT NULL COMMENT '当前处理工程师',
     `status`       varchar(32)     NOT NULL DEFAULT 'SUBMITTED' COMMENT '状态：SUBMITTED/AI_SUGGESTED/ASSIGNED/PROCESSING/CLOSED',
     `rework_count` int             NOT NULL DEFAULT 0 COMMENT '返工次数',
+    `score`        tinyint                  DEFAULT NULL COMMENT '验收评分 1-5（提交人验收时打分）',
     `request_id`   varchar(64)     NOT NULL COMMENT '前端幂等键',
     `version`      int             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     `submit_time`  datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '提交时间',
@@ -252,3 +255,40 @@ CREATE TABLE `ai_suggestion` (
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='AI 分派建议留痕';
+
+-- ---------------------------------------------------------------------
+-- 8. 工单附件（报修图片/文件）
+-- ---------------------------------------------------------------------
+CREATE TABLE `ticket_attachment` (
+    `id`           bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `ticket_id`    bigint unsigned NOT NULL COMMENT '工单 id',
+    `file_name`    varchar(255)    NOT NULL COMMENT '原始文件名',
+    `stored_name`  varchar(255)    NOT NULL COMMENT '磁盘存储名（UUID）',
+    `content_type` varchar(100)              DEFAULT NULL COMMENT 'MIME 类型',
+    `file_size`    bigint          NOT NULL DEFAULT 0 COMMENT '字节数',
+    `uploader_id`  bigint unsigned NOT NULL COMMENT '上传人 sys_user.id',
+    `upload_time`  datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_ticket_id` (`ticket_id`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci COMMENT ='工单附件（报修图片/文件）';
+
+-- ---------------------------------------------------------------------
+-- 9. 站内通知与超时预警
+-- ---------------------------------------------------------------------
+CREATE TABLE `sys_notification` (
+    `id`          bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`     bigint unsigned NOT NULL COMMENT '接收人 sys_user.id',
+    `type`        varchar(30)     NOT NULL COMMENT '事件类型',
+    `title`       varchar(100)    NOT NULL COMMENT '消息标题',
+    `content`     varchar(500)              DEFAULT NULL COMMENT '消息内容',
+    `ticket_id`   bigint unsigned           DEFAULT NULL COMMENT '关联工单（可空）',
+    `is_read`     tinyint         NOT NULL DEFAULT 0 COMMENT '1 已读，0 未读',
+    `create_time` datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_user_read` (`user_id`, `is_read`),
+    KEY `idx_ticket_type` (`ticket_id`, `type`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci COMMENT ='站内通知与超时预警';

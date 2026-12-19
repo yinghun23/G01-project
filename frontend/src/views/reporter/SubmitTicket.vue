@@ -2,16 +2,19 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { EditPen, Location, MagicStick, Promotion, Refresh } from '@element-plus/icons-vue'
+import { EditPen, Location, MagicStick, Promotion, Refresh, Upload } from '@element-plus/icons-vue'
 import { getCategories } from '@/api/master'
 import { previewSuggestion } from '@/api/tickets'
 import { newRequestId, submitTicket } from '@/api/ticketWrite'
+import { uploadAttachment } from '@/api/attachments'
 import { PRIORITY_OPTIONS } from '@/constants/dict'
 import { formatConfidence, formatScore } from '@/utils/format'
 
 const router = useRouter()
 
 const formRef = ref()
+// 提交前暂存的附件；提交成功后拿到工单 id 再逐个上传
+const uploadFiles = ref([])
 const form = reactive({
   title: '',
   description: '',
@@ -154,6 +157,16 @@ async function handleSubmit() {
       priority: form.priority,
     })
     ElMessage.success('工单提交成功，系统已自动生成 AI 分派建议')
+    // 附件随工单提交后上传（后端按工单归属校验）
+    for (const f of uploadFiles.value) {
+      if (!f.raw) continue
+      try {
+        await uploadAttachment(ticketId, f.raw)
+      } catch (e) {
+        /* 单个附件失败不阻断跳转，错误已由拦截器提示 */
+      }
+    }
+    uploadFiles.value = []
     // 成功后重置表单与幂等键
     formRef.value.resetFields()
     form.location = ''
@@ -242,6 +255,21 @@ async function handleSubmit() {
                   {{ p.label }}
                 </el-radio-button>
               </el-radio-group>
+            </el-form-item>
+
+            <el-form-item label="现场照片 / 附件（选填）">
+              <el-upload
+                v-model:file-list="uploadFiles"
+                :auto-upload="false"
+                :limit="5"
+                accept="image/*,.pdf,.doc,.docx,.txt"
+                multiple
+              >
+                <el-button :icon="Upload">选择文件</el-button>
+                <template #tip>
+                  <div class="el-upload__tip">最多 5 个，单个不超过 10MB；提交工单后自动上传，可在工单详情页查看。</div>
+                </template>
+              </el-upload>
             </el-form-item>
 
             <div class="form-actions">

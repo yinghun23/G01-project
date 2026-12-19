@@ -49,8 +49,9 @@ export const appendRecord = (id, content, requestId) =>
   request.post(`/tickets/${id}/records`, { requestId, content })
 
 // 验收通过（REPORTER / DISPATCHER，PROCESSING → CLOSED）
-export const acceptancePass = (id, requestId) =>
-  request.post(`/tickets/${id}/verify`, { requestId })
+// score 可选 1-5：提交人给工程师打分，后端重算 engineer.avg_score 供 AI 候选打分使用
+export const acceptancePass = (id, requestId, score) =>
+  request.post(`/tickets/${id}/verify`, { requestId, score })
 
 // 验收不通过 / 返工（REPORTER / DISPATCHER，PROCESSING 自环，rework_count + 1，reason 必填）
 export const acceptanceReject = (id, reason, requestId) =>

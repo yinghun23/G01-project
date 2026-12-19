@@ -100,11 +100,9 @@ public class TicketWriteController {
 
     @PostMapping("/{id}/verify")
     @RequireRole({RoleCode.REPORTER, RoleCode.DISPATCHER})
-    @Operation(summary = "验收通过", description = "状态 PROCESSING → CLOSED")
-    public Result<Void> verify(@PathVariable Long id, @Valid @RequestBody RequestDTO dto) {
-        facade.write(new TicketCommand()
-                        .op(TicketOperation.ACCEPTANCE_PASS).ticket(id).req(dto.getRequestId()),
-                UserContext.getRole(), UserContext.getUserId());
+    @Operation(summary = "验收通过", description = "状态 PROCESSING → CLOSED；可提交 1-5 分验收评分，写回工程师历史平均评分")
+    public Result<Void> verify(@PathVariable Long id, @Valid @RequestBody VerifyDTO dto) {
+        facade.verify(id, dto.getRequestId(), dto.getScore(), UserContext.getRole(), UserContext.getUserId());
         return Result.ok();
     }
 

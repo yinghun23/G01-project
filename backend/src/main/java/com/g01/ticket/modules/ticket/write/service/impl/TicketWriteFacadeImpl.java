@@ -4,6 +4,7 @@ import com.g01.ticket.common.exception.BizException;
 import com.g01.ticket.common.result.ResultCode;
 import com.g01.ticket.modules.ai.entity.AiSuggestion;
 import com.g01.ticket.modules.ai.service.SuggestionService;
+import com.g01.ticket.modules.notify.service.NotificationService;
 import com.g01.ticket.modules.ticket.entity.Ticket;
 import com.g01.ticket.modules.ticket.write.core.*;
 import com.g01.ticket.modules.ticket.write.service.TicketWriteFacade;
@@ -25,12 +26,18 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
     private final TicketWriteService writeService;
     private final MyBatisTicketWriteStore store;
     private final SuggestionService suggestionService;
+    private final NotificationService notificationService;
+    private final TicketRatingService ratingService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public TicketWriteResult write(TicketCommand cmd, RoleCode role, Long operatorId) {
         cmd.role(mapRole(role)).operator(operatorId);
-        return translate(() -> writeService.execute(cmd));
+        TicketRow before = cmd.getTicketId() == null ? null : store.findById(cmd.getTicketId());
+        TicketWriteResult result = translate(() -> writeService.execute(cmd));
+        Long ticketId = cmd.getTicketId() != null ? cmd.getTicketId() : result.getTicketId();
+        notificationService.onTicketWritten(cmd, before, store.findById(ticketId));
+        return result;
     }
 
     @Override
@@ -49,6 +56,9 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
         ticket.setTitle(cmd.getTitle());
         ticket.setDescription(cmd.getDescription());
         AiSuggestion suggestion = suggestionService.generateOnSubmit(ticket);
+        notificationService.notifyDispatchers("NEW_TICKET", "新工单待分派",
+                "新工单「" + cmd.getTitle() + "」已提交，AI 建议已生成，请确认分派",
+                submitted.getTicketId());
 
         // 提交后把状态推进到 AI_SUGGESTED
         TicketCommand suggest = new TicketCommand()
@@ -74,7 +84,24 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
             throw new BizException(ResultCode.BIZ_ERROR,
                     "无可用 AI 建议或建议已降级，请走人工派单");
         }
-        return translate(() -> writeService.execute(cmd));
+        TicketWriteResult r = translate(() -> writeService.execute(cmd));
+        notificationService.onTicketWritten(cmd, null, store.findById(ticketId));
+        return r;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public TicketWriteResult verify(Long ticketId, String requestId, Integer score,
+                                   RoleCode role, Long operatorId) {
+        TicketCommand cmd = new TicketCommand()
+                .op(TicketOperation.ACCEPTANCE_PASS)
+                .ticket(ticketId)
+                .req(requestId);
+        TicketWriteResult result = write(cmd, role, operatorId);
+        if (score != null) {
+            ratingService.rate(ticketId, score);
+        }
+        return result;
     }
 
     @Override

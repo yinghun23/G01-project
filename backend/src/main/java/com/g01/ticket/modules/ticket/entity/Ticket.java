@@ -31,6 +31,9 @@ public class Ticket {
     private Long assigneeId;
     private String status;
     private Integer reworkCount;
+
+    /** 验收评分 1-5：提交人验收时打分，用于重算 engineer.avg_score */
+    private Integer score;
     private String requestId;
 
     @Version

@@ -34,6 +34,7 @@ public class TicketDetailVO {
     @Schema(description = "是否返回完整详情；false 表示当前用户非工单归属人，仅返回简略信息")
     private boolean fullDetail = true;
     private Integer reworkCount;
+    private Integer score;
     private Integer version;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime submitTime;

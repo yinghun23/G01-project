@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
+  Bell,
   DataAnalysis,
   EditPen,
   Expand,
@@ -16,6 +17,21 @@ import {
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { ROLE_HOME, ROLE_LABEL } from '@/constants/dict'
+import { getNotifications, getUnreadCount, markAllRead, markRead } from '@/api/notifications'
+import { formatDateTime } from '@/utils/format'
+
+const NOTICE_LABEL = {
+  NEW_TICKET: '新工单',
+  TASK_ASSIGNED: '新任务',
+  RESULT_READY: '待验收',
+  ACCEPTED: '已验收',
+  REWORK: '需返工',
+  RECALL: '已回收',
+  CLOSED: '已关闭',
+  PENDING_USER: '待审核',
+  AUDIT_RESULT: '审核结果',
+  OVERDUE: '超时预警',
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -81,12 +97,65 @@ function refreshClock() {
   const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]
   nowText.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${week} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+/* 站内通知：未读角标定时轮询，抽屉里可标记已读并跳转工单 */
+const unreadCount = ref(0)
+const notifications = ref([])
+const drawerVisible = ref(false)
+let notifyTimer = null
+
+async function fetchUnread() {
+  try {
+    unreadCount.value = Number(await getUnreadCount() || 0)
+  } catch (e) {
+    /* 拦截器已提示，静默即可 */
+  }
+}
+
+async function openNotifications() {
+  drawerVisible.value = true
+  try {
+    notifications.value = await getNotifications()
+  } catch (e) {
+    notifications.value = []
+  }
+}
+
+async function readAll() {
+  try {
+    await markAllRead()
+    unreadCount.value = 0
+    notifications.value = notifications.value.map((n) => ({ ...n, isRead: 1 }))
+    ElMessage.success('已全部标记为已读')
+  } catch (e) {
+    /* 拦截器已提示 */
+  }
+}
+
+async function openNotification(n) {
+  if (!n.isRead) {
+    try {
+      await markRead(n.id)
+      n.isRead = 1
+      unreadCount.value = Math.max(0, unreadCount.value - 1)
+    } catch (e) {
+      /* 拦截器已提示 */
+    }
+  }
+  if (n.ticketId) {
+    drawerVisible.value = false
+    router.push(`/tickets/${n.ticketId}`)
+  }
+}
+
 onMounted(() => {
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
+  fetchUnread()
+  notifyTimer = setInterval(fetchUnread, 30000)
 })
 onBeforeUnmount(() => {
   if (clockTimer) clearInterval(clockTimer)
+  if (notifyTimer) clearInterval(notifyTimer)
 })
 
 function goHome() {
@@ -158,6 +227,9 @@ async function handleCommand(cmd) {
         </div>
 
         <div class="header-right">
+          <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99" class="bell-badge">
+            <el-button circle :icon="Bell" title="消息通知" @click="openNotifications" />
+          </el-badge>
           <span class="clock">{{ nowText }}</span>
           <el-tag size="small" effect="dark" round class="role-tag">{{ roleLabel }}</el-tag>
 
@@ -186,6 +258,32 @@ async function handleCommand(cmd) {
         <router-view />
       </main>
     </div>
+
+    <!-- 站内通知抽屉 -->
+    <el-drawer v-model="drawerVisible" title="消息通知" size="380px" destroy-on-close>
+      <template #header>
+        <div class="drawer-head">
+          <strong>消息通知</strong>
+          <el-button link type="primary" @click="readAll">全部已读</el-button>
+        </div>
+      </template>
+      <div v-if="!notifications.length" class="muted small" style="text-align: center; padding: 30px 0">
+        暂无消息
+      </div>
+      <div v-else class="notice-list">
+        <div v-for="n in notifications" :key="n.id" class="notice-item"
+             :class="{ unread: !n.isRead }" @click="openNotification(n)">
+          <div class="notice-top">
+            <el-tag size="small" :type="n.type === 'OVERDUE' || n.type === 'REWORK' ? 'danger' : 'primary'" effect="light">
+              {{ NOTICE_LABEL[n.type] || n.type }}
+            </el-tag>
+            <span class="notice-time">{{ formatDateTime(n.createTime) }}</span>
+          </div>
+          <div class="notice-title">{{ n.title }}<span v-if="!n.isRead" class="unread-dot" /></div>
+          <div class="notice-content">{{ n.content || '—' }}</div>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
@@ -477,6 +575,75 @@ async function handleCommand(cmd) {
 .dd-sub {
   font-size: 12px;
   color: var(--t-dim);
+}
+
+.bell-badge {
+  margin-right: 4px;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 16px;
+}
+
+.notice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notice-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.notice-item:hover {
+  border-color: var(--c-primary);
+}
+
+.notice-item.unread {
+  background: color-mix(in srgb, var(--c-primary) 5%, #ffffff);
+}
+
+.notice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notice-time {
+  font-size: 12px;
+  color: var(--t-dim);
+}
+
+.notice-title {
+  margin-top: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t-main);
+}
+
+.unread-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f56c6c;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.notice-content {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--t-sub);
+  line-height: 1.6;
 }
 
 @media (max-width: 900px) {

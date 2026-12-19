@@ -6,6 +6,8 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS sys_notification;
+DROP TABLE IF EXISTS ticket_attachment;
 DROP TABLE IF EXISTS sys_user_audit_log;
 DROP TABLE IF EXISTS ai_suggestion;
 DROP TABLE IF EXISTS ticket_status_log;
@@ -126,6 +128,7 @@ CREATE TABLE ticket (
     assignee_id BIGINT UNSIGNED NULL,
     status VARCHAR(32) NOT NULL DEFAULT 'SUBMITTED',
     rework_count INT NOT NULL DEFAULT 0,
+    score TINYINT NULL,
     request_id VARCHAR(64) NOT NULL,
     version INT NOT NULL DEFAULT 0,
     submit_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -207,4 +210,33 @@ CREATE TABLE ai_suggestion (
         ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_suggestion_engineer FOREIGN KEY (suggested_engineer_id) REFERENCES engineer (id)
         ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 8. 工单附件
+CREATE TABLE ticket_attachment (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    ticket_id BIGINT UNSIGNED NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    stored_name VARCHAR(255) NOT NULL,
+    content_type VARCHAR(100) NULL,
+    file_size BIGINT NOT NULL DEFAULT 0,
+    uploader_id BIGINT UNSIGNED NOT NULL,
+    upload_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_ticket_id (ticket_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 9. 站内通知
+CREATE TABLE sys_notification (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL,
+    type VARCHAR(30) NOT NULL,
+    title VARCHAR(100) NOT NULL,
+    content VARCHAR(500) NULL,
+    ticket_id BIGINT UNSIGNED NULL,
+    is_read TINYINT NOT NULL DEFAULT 0,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_user_read (user_id, is_read),
+    KEY idx_ticket_type (ticket_id, type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

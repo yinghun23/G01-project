@@ -11,6 +11,7 @@ import com.g01.ticket.modules.auth.mapper.SysUserMapper;
 import com.g01.ticket.modules.auth.service.AuthService;
 import com.g01.ticket.modules.auth.vo.LoginVO;
 import com.g01.ticket.modules.auth.vo.UserInfoVO;
+import com.g01.ticket.modules.notify.service.NotificationService;
 import com.g01.ticket.security.JwtUtil;
 import com.g01.ticket.security.LoginUser;
 import com.g01.ticket.security.RoleCode;
@@ -34,6 +35,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final JwtProperties jwtProperties;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -60,6 +62,11 @@ public class AuthServiceImpl implements AuthService {
         user.setStatus(RoleCode.ENGINEER.name().equals(roleCode) ? 2 : 1);
         userMapper.insert(user);
 
+        if (user.getStatus() == 2) {
+            notificationService.notifyDispatchers("PENDING_USER", "有待审核的工程师账号",
+                    "工程师账号 " + dto.getUsername() + "（" + dto.getRealName() + "）已注册，请在「账号审核」中处理",
+                    null);
+        }
         log.info("用户注册成功 username={} role={} status={}", dto.getUsername(), roleCode, user.getStatus());
     }
 

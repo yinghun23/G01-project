@@ -12,6 +12,7 @@ import com.g01.ticket.modules.auth.service.UserAuditService;
 import com.g01.ticket.modules.auth.vo.PendingUserVO;
 import com.g01.ticket.modules.master.entity.Engineer;
 import com.g01.ticket.modules.master.mapper.EngineerMapper;
+import com.g01.ticket.modules.notify.service.NotificationService;
 import com.g01.ticket.security.LoginUser;
 import com.g01.ticket.security.RoleCode;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ public class UserAuditServiceImpl implements UserAuditService {
     private final SysUserMapper userMapper;
     private final SysUserAuditLogMapper auditLogMapper;
     private final EngineerMapper engineerMapper;
+    private final NotificationService notificationService;
 
     @Override
     public List<PendingUserVO> pending() {
@@ -52,6 +54,8 @@ public class UserAuditServiceImpl implements UserAuditService {
             ensureEngineerProfile(user, dto);
         }
         writeLog(user, "APPROVE", dtoSummary(dto), operator);
+        notificationService.notifyUser(userId, "AUDIT_RESULT", "注册审核已通过",
+                "你的工程师账号已通过审核，现在可以登录并接单了", null);
         log.info("账号审核通过 userId={} username={} operator={}", userId, user.getUsername(), operator.getUsername());
     }
 
@@ -62,6 +66,8 @@ public class UserAuditServiceImpl implements UserAuditService {
         user.setStatus(0);
         userMapper.updateById(user);
         writeLog(user, "REJECT", reason, operator);
+        notificationService.notifyUser(userId, "AUDIT_RESULT", "注册审核未通过",
+                "你的工程师注册申请未通过" + (reason == null || reason.isBlank() ? "" : "：" + reason), null);
         log.info("账号审核拒绝 userId={} username={} operator={}", userId, user.getUsername(), operator.getUsername());
     }
 

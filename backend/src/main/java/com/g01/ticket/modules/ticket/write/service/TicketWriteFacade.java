@@ -23,6 +23,9 @@ public interface TicketWriteFacade {
     /** 驳回 AI 建议：调 C 的 markRejected（原因必填）+ 状态回流，同一事务。 */
     TicketWriteResult reject(Long ticketId, String reason, Long operatorId);
 
+    /** 验收通过 + 提交人评分（可选），评分写回工程师档案历史平均分，同一事务。 */
+    TicketWriteResult verify(Long ticketId, String requestId, Integer score, RoleCode role, Long operatorId);
+
     /** 当前状态/角色下可执行的按钮。 */
     List<TicketOperation> availableOperations(Long ticketId, TicketRole role);
 }

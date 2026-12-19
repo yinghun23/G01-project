@@ -51,4 +51,16 @@ public interface TicketWriteMapper extends BaseMapper<Ticket> {
     @Update("UPDATE ticket SET rework_count = rework_count + 1, version = version + 1 "
             + "WHERE id = #{id} AND version = #{expectedVersion}")
     int incrementRework(@Param("id") Long id, @Param("expectedVersion") int expectedVersion);
+
+    /** 验收评分写入工单。 */
+    @Update("UPDATE ticket SET score = #{score} WHERE id = #{id}")
+    int updateScore(@Param("id") Long id, @Param("score") int score);
+
+    /** 按处理人统计历史验收评分平均分（AI 候选打分的历史评分输入）。 */
+    @Select("SELECT AVG(score) FROM ticket WHERE assignee_id = #{userId} AND score IS NOT NULL")
+    java.math.BigDecimal avgScoreByAssignee(@Param("userId") Long userId);
+
+    /** 回写工程师档案的历史平均评分。 */
+    @Update("UPDATE engineer SET avg_score = #{avg} WHERE user_id = #{userId}")
+    int updateEngineerAvgScore(@Param("userId") Long userId, @Param("avg") java.math.BigDecimal avg);
 }

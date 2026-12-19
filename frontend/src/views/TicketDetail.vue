@@ -2,8 +2,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, Document, MagicStick } from '@element-plus/icons-vue'
+import { ArrowLeft, Document, MagicStick, Picture, Upload } from '@element-plus/icons-vue'
 import { getSuggestionDetail, getTicketActions, getTicketDetail } from '@/api/tickets'
+import {
+  deleteAttachment, getAttachmentBlob, getAttachments, uploadAttachment,
+} from '@/api/attachments'
 import { getEngineers } from '@/api/master'
 import {
   acceptancePass,
@@ -83,7 +86,67 @@ async function loadActions() {
 }
 
 async function refreshAll() {
-  await Promise.all([loadDetail(), loadSuggestion(), loadActions()])
+  await loadDetail()
+  await Promise.all([loadSuggestion(), loadActions(), loadAttachments()])
+}
+
+/* ---------------- 附件 ---------------- */
+const attachments = ref([])
+const attachmentUrls = reactive({})
+
+function isImage(a) {
+  return (a.contentType || '').startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)$/i.test(a.fileName || '')
+}
+
+async function loadAttachments() {
+  if (!fullDetail.value || !ticket.value?.id) {
+    attachments.value = []
+    return
+  }
+  try {
+    attachments.value = await getAttachments(ticket.value.id)
+  } catch (e) {
+    attachments.value = []
+    return
+  }
+  for (const a of attachments.value) {
+    if (attachmentUrls[a.id]) continue
+    try {
+      const blob = await getAttachmentBlob(ticket.value.id, a.id)
+      attachmentUrls[a.id] = URL.createObjectURL(blob)
+    } catch (e) {
+      /* 拦截器已提示 */
+    }
+  }
+}
+
+async function customUpload({ file }) {
+  try {
+    await uploadAttachment(ticket.value.id, file)
+    ElMessage.success('附件上传成功')
+    await loadAttachments()
+  } catch (e) {
+    /* 拦截器已提示 */
+  }
+}
+
+async function removeAttachment(a) {
+  try {
+    await ElMessageBox.confirm(`确定删除附件「${a.fileName}」吗？`, '删除附件', { type: 'warning' })
+  } catch (e) {
+    return
+  }
+  try {
+    await deleteAttachment(ticket.value.id, a.id)
+    if (attachmentUrls[a.id]) {
+      URL.revokeObjectURL(attachmentUrls[a.id])
+      delete attachmentUrls[a.id]
+    }
+    ElMessage.success('附件已删除')
+    await loadAttachments()
+  } catch (e) {
+    /* 拦截器已提示 */
+  }
 }
 
 onMounted(refreshAll)
@@ -217,6 +280,9 @@ const dialog = reactive({
   loadingOptions: false,
 })
 
+// 验收评分弹窗：提交人打分后写回工程师历史平均评分，AI 候选打分随真实表现变化
+const rateDialog = reactive({ visible: false, score: 5, submitting: false })
+
 const DIALOG_META = {
   REJECT: {
     title: '驳回 AI 建议',
@@ -324,8 +390,15 @@ async function handleAction(action) {
     return
   }
 
+  // 验收通过：先弹评分，再执行关闭
+  if (action === 'ACCEPTANCE_PASS') {
+    rateDialog.score = 5
+    rateDialog.visible = true
+    return
+  }
+
   // 无需填写内容的操作：确认框 → 直接调用
-  if (action === 'ACCEPT' || action === 'ACCEPTANCE_PASS') {
+  if (action === 'ACCEPT') {
     const meta = CONFIRM_META[action]
     try {
       await ElMessageBox.confirm(meta.message, meta.title, {
@@ -432,6 +505,20 @@ async function submitDialog() {
   }
 }
 
+async function submitRate() {
+  rateDialog.submitting = true
+  try {
+    await runAction('ACCEPTANCE_PASS', { score: rateDialog.score })
+    ElMessage.success('验收通过，评分已计入工程师档案')
+    rateDialog.visible = false
+    await refreshAll()
+  } catch (e) {
+    await syncAfterFailure(e, 'ACCEPTANCE_PASS')
+  } finally {
+    rateDialog.submitting = false
+  }
+}
+
 /* ---------------- 幂等键与失败兜底 ---------------- */
 // 同一次操作在网络重试时复用同一个 requestId（提交工单的幂等回放最完整）
 const pendingRequestIds = new Map()
@@ -456,7 +543,7 @@ async function syncAfterFailure(e, action) {
   }
 }
 
-async function runAction(action, { text = '', targetUserId = null } = {}) {
+async function runAction(action, { text = '', targetUserId = null, score = null } = {}) {
   const id = ticket.value.id
   const requestId = requestIdFor(action)
   let result
@@ -477,7 +564,7 @@ async function runAction(action, { text = '', targetUserId = null } = {}) {
       result = await appendRecord(id, text, requestId)
       break
     case 'ACCEPTANCE_PASS':
-      result = await acceptancePass(id, requestId)
+      result = await acceptancePass(id, requestId, score)
       break
     case 'ACCEPTANCE_REJECT':
       result = await acceptanceReject(id, text, requestId)
@@ -604,12 +691,39 @@ async function runAction(action, { text = '', targetUserId = null } = {}) {
               <span class="k">关闭时间</span>
               <span class="v">{{ formatDateTimeFull(ticket.closeTime) }}</span>
             </div>
+            <div v-if="ticket.score" class="kv">
+              <span class="k">验收评分</span>
+              <span class="v"><el-rate :model-value="ticket.score" disabled size="small" /> {{ ticket.score }}.00</span>
+            </div>
           </template>
         </div>
 
         <div v-if="fullDetail" class="desc-block">
           <div class="k">问题描述</div>
           <p class="desc-text">{{ ticket.description }}</p>
+        </div>
+      </div>
+
+      <!-- 工单附件（简略视图不展示） -->
+      <div v-if="fullDetail" class="panel">
+        <div class="panel-title-row">
+          <h3 class="panel-title"><el-icon><Picture /></el-icon>工单附件 ({{ attachments.length }})</h3>
+          <el-upload :show-file-list="false" :http-request="customUpload" accept="image/*,.pdf,.doc,.docx,.txt">
+            <el-button size="small" :icon="Upload">上传附件</el-button>
+          </el-upload>
+        </div>
+        <div v-if="!attachments.length" class="muted small">暂无附件，可上传现场照片或说明文件（单个 ≤10MB）。</div>
+        <div v-else class="attach-grid">
+          <div v-for="a in attachments" :key="a.id" class="attach-item">
+            <el-image v-if="isImage(a) && attachmentUrls[a.id]" :src="attachmentUrls[a.id]"
+                      fit="cover" class="attach-thumb" :preview-src-list="[attachmentUrls[a.id]]" />
+            <div v-else class="attach-file"><el-icon :size="28"><Document /></el-icon></div>
+            <div class="attach-name" :title="a.fileName">{{ a.fileName }}</div>
+            <div class="attach-ops">
+              <a v-if="attachmentUrls[a.id]" :href="attachmentUrls[a.id]" :download="a.fileName">下载</a>
+              <el-button link type="danger" @click="removeAttachment(a)">删除</el-button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -915,6 +1029,19 @@ async function runAction(action, { text = '', targetUserId = null } = {}) {
       <template #footer>
         <el-button @click="dialog.visible = false">取消</el-button>
         <el-button type="primary" :loading="dialog.submitting" @click="submitDialog">确认</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 验收通过 + 评分 -->
+    <el-dialog v-model="rateDialog.visible" title="验收通过 · 给工程师评分" width="420px" destroy-on-close>
+      <p class="dialog-tip">确认验收后工单关闭；你的评分会写回工程师档案的历史平均评分，并影响后续 AI 候选排序。</p>
+      <div class="rate-row">
+        <span>服务评分</span>
+        <el-rate v-model="rateDialog.score" :max="5" show-score score-template="{value} 分" />
+      </div>
+      <template #footer>
+        <el-button @click="rateDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="rateDialog.submitting" @click="submitRate">确认验收</el-button>
       </template>
     </el-dialog>
   </div>
@@ -1231,6 +1358,60 @@ async function runAction(action, { text = '', targetUserId = null } = {}) {
   font-size: 14px;
   color: var(--t-main);
   margin-bottom: 3px;
+}
+
+.attach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.attach-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  background: #fff;
+}
+
+.attach-thumb,
+.attach-file {
+  width: 100%;
+  height: 96px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: #f1f5f9;
+  color: #94a3b8;
+}
+
+.attach-name {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--t-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attach-ops {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.attach-ops a {
+  color: var(--c-primary);
+  text-decoration: none;
+}
+
+.rate-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--t-main);
 }
 
 @media (max-width: 900px) {

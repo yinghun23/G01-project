@@ -56,3 +56,9 @@
 - 调度员左侧「账号审核」页：待审核列表状态显示「待审核」标签，可「通过」（可选填班组/技能/初始能力等级，通过后自动建立工程师档案进入 AI 候选池）或「拒绝」（账号禁用，可填原因）；「审核记录」tab 查看 `sys_user_audit_log` 留痕。
 - 接口（仅调度员）：`GET /api/users/pending`、`POST /api/users/{id}/approve`、`POST /api/users/{id}/reject`、`GET /api/users/audit-logs`。
 - 演示账号：`eng_audit01`（已通过）、`eng_audit02`（已拒绝）、`eng_audit03`（保留待审核，用于界面演示），密码均为 `Test@1234`。
+
+## 通知、评分与附件（本次新增）
+
+- 站内通知：顶栏铃铛显示未读角标（30 秒轮询），抽屉可查看消息、单条/全部已读，点击带工单的消息直接跳详情。派单、完工待验收、验收/返工、回收、强制关闭、新工单、注册待审核、审核结果都会自动产生消息；定时任务按 `ticket_category.sla_hours` 每分钟扫描超时未关闭工单，给调度员与处理人发「工单超时预警」，同一工单 24 小时内去重。接口：`/api/notifications`、`/unread-count`、`/{id}/read`、`/read-all`。
+- 验收评分闭环：提交人验收时打 1-5 分，写入 `ticket.score` 并按该工程师所有已评分工单重算 `engineer.avg_score`，AI 候选打分（历史评分权重）随真实表现变化。接口：`POST /api/tickets/{id}/verify` 增加可选 `score`。
+- 工单附件：提交页可暂存现场照片/文件，提交后自动上传；详情页可预览图片、下载、追加上传与删除（上传者或调度员）；本地磁盘存 UUID 文件名，经 JWT 与工单归属校验后按 blob 返回。接口：`/api/tickets/{ticketId}/attachments` 的 GET/POST、`/{attachmentId}` 的 GET/DELETE。
