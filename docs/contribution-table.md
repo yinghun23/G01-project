@@ -7,7 +7,7 @@
 
 | 成员 | 角色 | 负责模块 | 主要类 / 文件 | 接口数 | 提交数 |
 |---|---|---|---|---|---|
-| 熊浩珺（A，组长，yinghun / yinghun23） | 认证与权限 + 主数据 + 基础设施 | `common`、`config`、`security`、`modules/auth`、`modules/master`、`modules/system`、`database`、`docs` | `JwtUtil`、`JwtInterceptor`、`UserContext`、`RequireRole`、`AuthServiceImpl`、`CategoryServiceImpl`、`EngineerServiceImpl`、`EngineerAssessmentServiceImpl`、`HealthController`、`GlobalExceptionHandler`、`Result` | 17 | 19 |
+| 熊浩珺（A，组长，yinghun / yinghun23） | 认证与权限 + 主数据 + 基础设施 | `common`、`config`、`security`、`modules/auth`、`modules/master`、`modules/system`、`database`、`docs` | `JwtUtil`、`JwtInterceptor`、`UserContext`、`RequireRole`、`AuthServiceImpl`、`CategoryServiceImpl`、`EngineerServiceImpl`、`EngineerAssessmentServiceImpl`、`HealthController`、`GlobalExceptionHandler`、`Result` | 17 | 21 |
 | 袁烽（B，Duke721） | 工单主流程 | `modules/ticket/write`（状态机、写接口、持久化） | `TicketStatus`、`TicketOperation`、`TicketStateMachine`、`TicketWriteService`、`TicketWriteFacadeImpl`、`TicketWriteController`、`TicketWriteStore`、`MyBatisTicketWriteStore` | 12 | 4 |
 | 唐睿（C，wohuiainikilo） | 分派建议 + 查询统计 + 数据 | `modules/ai`、`modules/stats`、`modules/ticket/query`、`resources/mapper` | `RuleDispatchAdvisor`、`CandidateScorer`、`SuggestionServiceImpl`、`SuggestionController`、`TicketQueryController`、`TicketQueryServiceImpl`、`StatsController`、`StatsServiceImpl`、`StatsMapper.xml` | 10 | 8 |
 
@@ -42,6 +42,8 @@
 | `05f9b6f` | yinghun | fix(ticket): 修复提交幂等、工程师负载不更新、T1/T8/T10 处理记录缺行 |
 | `eab5a19` | yinghun | docs(api): 导出全量 OpenAPI（35 条路径） |
 | `256ed17` | yinghun | fix(ticket): 派单/采纳前校验目标工程师存在、在岗且未满载 |
+| `e839c5d` | yinghun | docs: 贡献表 A/B/C 改为熊浩珺/袁烽/唐睿，并更新主要类、接口数与提交数 |
+| `7356a87` | yinghun | fix(common): 请求方法不支持/参数类型错误返回 400，不再落到系统异常 500 |
 
 > 说明：袁烽（B）的状态机初版误放在 `backend/工单状态机/`、包名 `modules.ticket`，不在源码目录内、不参与编译，已在 main 上 revert；后续在 `feature/ticket` 分支按正确包名重新提交并已合并。
 
@@ -49,14 +51,17 @@
 
 | 成员 | Git 作者 | 提交数 |
 |---|---|---|
-| 熊浩珺 | `yinghun`（18）+ `yinghun23`（1） | 19 |
+| 熊浩珺 | `yinghun`（20）+ `yinghun23`（1） | 21 |
 | 袁烽 | `Duke721` | 4 |
 | 唐睿 | `wohuiainikilo` | 8 |
+
+> 口径：`git shortlog -sne main`（含合并提交）。`origin/feature/frontend` 上另有唐睿的 1 个前端提交尚未合并，不计入；
+> 当前 `origin/main` 为 `eab5a19`，比本地少 `256ed17`、`e839c5d`、`7356a87` 三个提交，推送后两端一致。
 
 ## 统计口径
 
 ```powershell
-git shortlog -sne --all
+git shortlog -sne main
 git log --author="姓名" --oneline | Measure-Object
 ```
 
