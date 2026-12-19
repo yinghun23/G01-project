@@ -1,13 +1,13 @@
 # 组件与任务分工表
 
-> 提交数按 `git shortlog -sne --all` 统计（合并提交也计入作者），统计时间 2026-12-19。
+> 提交数按 `git shortlog -sne main` 统计（合并提交也计入作者），统计截至本表所在提交（含本次提交）。
 > 截止日期：提交冻结（打 tag）前。
 
 ## 角色分工
 
 | 成员 | 角色 | 负责模块 | 主要类 / 文件 | 接口数 | 提交数 |
 |---|---|---|---|---|---|
-| 熊浩珺（A，组长，yinghun / yinghun23） | 认证与权限 + 主数据 + 基础设施 | `common`、`config`、`security`、`modules/auth`、`modules/master`、`modules/system`、`database`、`docs` | `JwtUtil`、`JwtInterceptor`、`UserContext`、`RequireRole`、`AuthServiceImpl`、`CategoryServiceImpl`、`EngineerServiceImpl`、`EngineerAssessmentServiceImpl`、`HealthController`、`GlobalExceptionHandler`、`Result` | 17 | 21 |
+| 熊浩珺（A，组长，yinghun / yinghun23） | 认证与权限 + 主数据 + 基础设施 | `common`、`config`、`security`、`modules/auth`、`modules/master`、`modules/system`、`database`、`docs` | `JwtUtil`、`JwtInterceptor`、`UserContext`、`RequireRole`、`AuthServiceImpl`、`CategoryServiceImpl`、`EngineerServiceImpl`、`EngineerAssessmentServiceImpl`、`HealthController`、`GlobalExceptionHandler`、`Result` | 17 | 23 |
 | 袁烽（B，Duke721） | 工单主流程 | `modules/ticket/write`（状态机、写接口、持久化） | `TicketStatus`、`TicketOperation`、`TicketStateMachine`、`TicketWriteService`、`TicketWriteFacadeImpl`、`TicketWriteController`、`TicketWriteStore`、`MyBatisTicketWriteStore` | 12 | 4 |
 | 唐睿（C，wohuiainikilo） | 分派建议 + 查询统计 + 数据 | `modules/ai`、`modules/stats`、`modules/ticket/query`、`resources/mapper` | `RuleDispatchAdvisor`、`CandidateScorer`、`SuggestionServiceImpl`、`SuggestionController`、`TicketQueryController`、`TicketQueryServiceImpl`、`StatsController`、`StatsServiceImpl`、`StatsMapper.xml` | 10 | 8 |
 
@@ -51,12 +51,12 @@
 
 | 成员 | Git 作者 | 提交数 |
 |---|---|---|
-| 熊浩珺 | `yinghun`（20）+ `yinghun23`（1） | 21 |
+| 熊浩珺 | `yinghun`（22）+ `yinghun23`（1） | 23 |
 | 袁烽 | `Duke721` | 4 |
 | 唐睿 | `wohuiainikilo` | 8 |
 
-> 口径：`git shortlog -sne main`（含合并提交）。`origin/feature/frontend` 上另有唐睿的 1 个前端提交尚未合并，不计入；
-> 当前 `origin/main` 为 `eab5a19`，比本地少 `256ed17`、`e839c5d`、`7356a87` 三个提交，推送后两端一致。
+> 口径：`git shortlog -sne main`（含合并提交），统计截至本表所在提交（含本次提交）。
+> `origin/feature/frontend` 上另有唐睿的 1 个前端提交尚未合并，不计入。
 
 ## 统计口径
 
