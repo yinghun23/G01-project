@@ -49,7 +49,7 @@
 | 类 | `DispatchAdvisor` 实现、`AiSuggestion` 相关、`TicketQueryController`、`TicketDetailVO`、`TicketMapper.xml`、`StatsMapper.xml` |
 | 接口 | 工单分页（多条件）、详情（联表 VO）、我的工单、状态日志、处理记录、建议预览、建议查询、统计 3 个（约 10 个） |
 | 表 | `ai_suggestion`（读/写建议）、全部 `seed.sql` 业务数据 |
-| 必做 | 采纳率/平均处理时长/驳回率 3 条 SQL（`GROUP BY`）；详情用一条 join，禁止 N+1；seed 补到 7 张表每张 ≥10 条 |
+| 必做 | 采纳率/平均处理时长/驳回率 3 条 SQL（`GROUP BY`）；详情用一条 join，禁止 N+1；seed 覆盖全部 8 张表且每张 ≥10 条 |
 | 云数据库 | 实例已建好，由 C 维护；连接信息只在群里，不写入仓库；验收标准：三人可连，分类表 10 行 |
 
 ## 时间线

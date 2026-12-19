@@ -3,8 +3,8 @@
 | 项 | 内容 |
 |---|---|
 | 项目 | G01 智能工单分派助手（T09） |
-| 版本 | v1.0 |
-| 日期 | 2026-12-10 |
+| 版本 | v1.1 |
+| 日期 | 2026-12-19 |
 | 对应脚本 | `database/schema.sql`、`database/seed.sql` |
 | 数据库 | MySQL 8.0，字符集 `utf8mb4`，排序规则 `utf8mb4_0900_ai_ci` |
 | 关联文档 | `requirements.md`、`api-doc/` |
@@ -41,6 +41,7 @@ erDiagram
     ticket            ||--o{ ticket_status_log : "状态日志"
     ticket            ||--o{ ai_suggestion     : "产生建议"
     engineer          ||--o{ ai_suggestion     : "被建议"
+    engineer          ||--o{ engineer_assessment_log : "能力评估留痕"
 ```
 
 ### 2.1 关系说明
@@ -54,6 +55,7 @@ erDiagram
 | `ticket` → `ticket_status_log` | 1 : N | 每次状态流转一条日志，只增不改 |
 | `ticket` → `ai_suggestion` | 1 : N | 一张工单可有多条建议（驳回后重新生成时），常规情况一条 |
 | `engineer` → `ai_suggestion` | 1 : N | 一条建议推荐一名工程师 |
+| `engineer` → `engineer_assessment_log` | 1 : N | 每次调整能力等级/评分/从业年限/技能/评语写一条留痕，只增不改 |
 
 > `ticket_record.operator_id` 与 `ticket_status_log.operator_id` 同样外键引用 `sys_user(id)`，图中省略连线以免交叉。
 
@@ -66,12 +68,13 @@ erDiagram
 | 1 | `sys_user` | 用户表 | 万级 | 账号、密码哈希、角色、启用状态 |
 | 2 | `ticket_category` | 主数据 | 十级 | 工单分类、SLA、匹配关键词 |
 | 3 | `engineer` | 主数据 | 百级 | 工程师技能、容量、当前负载、在岗 |
-| 4 | `ticket` | 业务单据 | 万级 | 工单主体与状态 |
-| 5 | `ticket_record` | 处理记录 | 十万级 | 人工动作留痕 |
-| 6 | `ticket_status_log` | 状态变更日志 | 十万级 | 状态流转审计 |
-| 7 | `ai_suggestion` | 建议留痕 | 万级 | 建议内容、置信度、是否采纳 |
+| 4 | `engineer_assessment_log` | 能力评估留痕 | 万级 | 工程师能力等级、评分、年限、技能、评语的调整记录 |
+| 5 | `ticket` | 业务单据 | 万级 | 工单主体与状态 |
+| 6 | `ticket_record` | 处理记录 | 十万级 | 人工动作留痕 |
+| 7 | `ticket_status_log` | 状态变更日志 | 十万级 | 状态流转审计 |
+| 8 | `ai_suggestion` | 建议留痕 | 万级 | 建议内容、置信度、是否采纳 |
 
-7 张表覆盖课程要求的五类：用户表、主数据表、业务单据表、处理记录表、状态变更日志表。
+8 张表覆盖课程要求的五类：用户表、主数据表、业务单据表、处理记录表、状态变更日志表，另加建议留痕（`ai_suggestion`）与能力评估留痕（`engineer_assessment_log`）两张扩展表。
 
 ---
 
@@ -124,14 +127,38 @@ erDiagram
 | `current_load` | int | N | 0 | IDX | 当前在处理工单数，**冗余计数器** |
 | `on_duty` | tinyint | N | 1 | IDX | 1 在岗，0 离岗 |
 | `avg_score` | decimal(3,2) | N | 0.00 | | 该类历史平均评分，来自模拟数据 |
+| `experience_years` | int | N | 0 | | 从业年限 |
+| `skill_level` | varchar(20) | N | `JUNIOR` | | 能力等级：`JUNIOR` / `MIDDLE` / `SENIOR` / `EXPERT` |
+| `evaluation` | varchar(500) | N | '' | | 调度员评语 |
+| `assessment_score` | decimal(3,2) | N | 3.00 | | 调度员能力评价分 0–5，参与 AI 候选打分 |
+| `assessment_time` | datetime | Y | NULL | | 最近一次评估时间 |
 | `create_time` | datetime | N | CURRENT_TIMESTAMP | | |
 | `update_time` | datetime | N | CURRENT_TIMESTAMP | | |
 
 索引：`uk_user_id(user_id)`、`idx_duty_load(on_duty, current_load)`。
 
-> 为什么冗余 `current_load` 而不是每次 `COUNT(*)`：派单是高频写路径，计数用条件更新一条 SQL 完成并能顺带做容量校验；`COUNT(*)` 需要扫 `ticket` 的索引，且在高并发下与判满不是一个原子操作。
+> 为什么冗余 `current_load` 而不是每次 `COUNT(*)`：派单、回收、关闭时在同事务内用一条 `UPDATE current_load = GREATEST(current_load + delta, 0)` 增减计数；派单前在 Service 校验目标工程师存在、在岗且未满载。`COUNT(*)` 需要扫 `ticket` 的索引，且在高并发下与判满不是一个原子操作。
 
-### 4.4 `ticket` 工单（业务单据）
+### 4.4 `engineer_assessment_log` 工程师能力评估留痕
+
+| 字段 | 类型 | 空 | 默认 | 键 | 说明 |
+|---|---|---|---|---|---|
+| `id` | bigint unsigned | N | 自增 | PK | 主键 |
+| `engineer_id` | bigint unsigned | N | — | FK | 被评估的工程师档案 `engineer.id` |
+| `operator_id` | bigint unsigned | N | — | | 操作人 `sys_user.id`（逻辑关联，未建外键） |
+| `operator_name` | varchar(50) | N | '' | | 操作人姓名快照 |
+| `skill_level_before` / `skill_level_after` | varchar(20) | Y | NULL | | 评估前后能力等级 |
+| `assessment_score_before` / `assessment_score_after` | decimal(3,2) | Y | NULL | | 评估前后评价分 |
+| `experience_years_before` / `experience_years_after` | int | Y | NULL | | 评估前后从业年限 |
+| `skills_before` / `skills_after` | varchar(255) | Y | NULL | | 评估前后技能编码 |
+| `evaluation` | varchar(500) | Y | NULL | | 本次评语 |
+| `change_summary` | varchar(500) | N | '' | | 变更摘要（哪些字段变了） |
+| `create_time` | datetime | N | CURRENT_TIMESTAMP | | 评估时间 |
+
+索引：`idx_engineer_time(engineer_id, create_time)`；外键 `fk_assessment_engineer(engineer_id)` → `engineer(id)`。
+说明：评估是只增不改的审计记录；`engineer` 表上的 `skill_level` / `assessment_score` / `experience_years` / `skills` / `evaluation` / `assessment_time` 保存最近一次结果，本表保存每次调整的前后值。
+
+### 4.5 `ticket` 工单（业务单据）
 
 | 字段 | 类型 | 空 | 默认 | 键 | 说明 |
 |---|---|---|---|---|---|
@@ -170,20 +197,20 @@ erDiagram
 
 > 索引不是越多越好：`ticket` 是写入最频繁的表，上面 7 个索引已覆盖全部查询路径，再加就是给每次 `INSERT` 增加成本。
 
-### 4.5 `ticket_record` 处理记录
+### 4.6 `ticket_record` 处理记录
 
 | 字段 | 类型 | 空 | 默认 | 键 | 说明 |
 |---|---|---|---|---|---|
 | `id` | bigint unsigned | N | 自增 | PK | 主键 |
 | `ticket_id` | bigint unsigned | N | — | FK | 所属工单 |
-| `action` | varchar(32) | N | — | | `SUBMIT` / `CONFIRM` / `REJECT` / `ASSIGN` / `ACCEPT` / `FINISH` / `VERIFY` / `REWORK` / `CLOSE` |
+| `action` | varchar(32) | N | — | | `SUBMIT` / `ADOPT` / `REJECT` / `ASSIGN` / `ACCEPT` / `SUBMIT_RESULT` / `APPEND_RECORD` / `ACCEPTANCE_PASS` / `ACCEPTANCE_REJECT` / `FORCE_CLOSE` / `RECALL`（seed 中另含 `CONFIRM` 等演示用历史值） |
 | `operator_id` | bigint unsigned | N | — | FK | 操作人 |
 | `content` | varchar(500) | Y | NULL | | 处理说明；驳回、返工、强制关闭时必填 |
 | `create_time` | datetime | N | CURRENT_TIMESTAMP | | 操作时间 |
 
 索引：`idx_ticket_time(ticket_id, create_time)`。
 
-### 4.6 `ticket_status_log` 状态变更日志
+### 4.7 `ticket_status_log` 状态变更日志
 
 | 字段 | 类型 | 空 | 默认 | 键 | 说明 |
 |---|---|---|---|---|---|
@@ -200,7 +227,7 @@ erDiagram
 
 > 这张表只增不改不删，是状态机的"黑匣子"。答辩时打开工单详情的时间线，就是查这张表。
 
-### 4.7 `ai_suggestion` 分派建议
+### 4.8 `ai_suggestion` 分派建议
 
 | 字段 | 类型 | 空 | 默认 | 键 | 说明 |
 |---|---|---|---|---|---|
@@ -232,6 +259,7 @@ erDiagram
 | `ticket.idx_category_status` | 联合 | 统计"按分类看各状态数量"时，两列都在索引里，减少回表 |
 | 从表 `idx_ticket_time` | 联合 | 详情页按时间线展示，`ticket_id` 定位 + `create_time` 排序，一次索引扫描完成 |
 | `engineer.idx_duty_load` | 联合 | 候选池筛选条件是「在岗 且 未满」，两列正好命中 |
+| `engineer_assessment_log.idx_engineer_time` | 联合 | 按工程师查评估时间线，一次索引扫描完成 |
 
 反例说明（答辩可讲）：不给 `description`、`reason` 这类长文本建索引，没意义还拖慢写入；不给低基数的 `priority` 单独建索引，选择性太差，MySQL 优化器多半也不会用。
 
@@ -247,6 +275,7 @@ erDiagram
 | `ticket_record.ticket_id` | `ticket.id` | RESTRICT | 记录不能脱离工单存在 |
 | `ticket_status_log.ticket_id` | `ticket.id` | RESTRICT | 日志是审计证据，不允许级联删除 |
 | `ai_suggestion.ticket_id` / `engineer_id` | `ticket.id` / `engineer.id` | RESTRICT | 建议留痕同样不可丢 |
+| `engineer_assessment_log.engineer_id` | `engineer.id` | RESTRICT | 评估留痕不能脱离工程师档案 |
 
 统一 `ON UPDATE CASCADE`：主键是自增，实际不会变，写上是为了语义完整。
 
@@ -272,7 +301,7 @@ erDiagram
 
 **Q5：`current_load` 会不会和 `ticket` 表不一致？**
 
-会，所以它只在**同一个事务**里与派单/关闭一起更新，并且用条件更新 `WHERE current_load < capacity` 保证不超卖。另外提供一条校准 SQL（按 `assignee_id` 和状态重算）用于对账，写进 `business-flow-record.md` 的运维小节。
+会，所以它只在**同一个事务**里与工单状态一起更新：采纳/派单时 +1，回收、验收关闭、强制关闭时 -1（SQL 用 `GREATEST(current_load + delta, 0)` 防止减成负数）。派单前先在 Service 校验目标工程师存在、在岗且 `current_load < capacity`。另外提供一条校准 SQL（按 `assignee_id` 和状态重算），写进 `business-flow-record.md` 的运维小节。
 
 **Q6：状态为什么用字符串而不是数字？**
 
@@ -288,6 +317,7 @@ erDiagram
 | `ticket_record` | 5 万 | ~200 B | ~10 MB |
 | `ticket_status_log` | 6 万 | ~150 B | ~9 MB |
 | `ai_suggestion` | 1 万 | ~300 B | ~3 MB |
+| `engineer_assessment_log` | 1 万 | ~300 B | ~3 MB |
 | 其他 | — | — | < 1 MB |
 
 含索引总容量约 50 MB/年，单机 MySQL 完全够用，不需要分库分表——这也是"不引入课外技术"的依据之一。
@@ -300,12 +330,13 @@ erDiagram
 
 | 表 | 条数 | 覆盖场景 |
 |---|---|---|
-| `sys_user` | 12 | 3 提交人（1 个禁用）、6 工程师、2 调度员，另 1 个用于各状态工单的演示账号 |
+| `sys_user` | 16 | 4 个提交人（其中 1 个禁用）、10 个工程师、2 个调度员 |
 | `ticket_category` | 10 | 空调、水电、网络、门锁、桌椅、投影、电梯、保洁、消防、其他 |
 | `engineer` | 10 | 含 1 名离岗、1 名满负荷（用于演示派单被拒） |
-| `ticket` | 15 | 6 种状态各有分布；2 张返工过；1 张低置信度；2 张同日提交（演示重复提交） |
-| `ticket_record` | 45 | 每张工单 2–4 条，含驳回、返工记录 |
-| `ticket_status_log` | 70 | 完整时间线，含 3 次驳回、2 次返工 |
+| `engineer_assessment_log` | 10 | 每位工程师 1 条能力评估留痕，含能力等级/评分/年限前后值 |
+| `ticket` | 15 | 5 种状态各有分布：CLOSED 9、PROCESSING 3、ASSIGNED 1、AI_SUGGESTED 1、SUBMITTED 1；含返工、低置信度和空建议场景 |
+| `ticket_record` | 52 | 每张工单 2–4 条，含提交、派单、驳回、返工、关闭等记录 |
+| `ticket_status_log` | 78 | 完整时间线，含驳回、返工、回收、关闭等流转 |
 | `ai_suggestion` | 15 | 11 条采纳、3 条驳回（带原因）、1 条空建议（引擎降级场景） |
 
 统计数据可直接由这批数据算出，`business-flow-record.md` 中的统计截图与之一致。
