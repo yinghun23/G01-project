@@ -22,10 +22,14 @@ public class CandidateScorer {
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     private static final BigDecimal ONE = BigDecimal.ONE;
     private static final BigDecimal FIVE = new BigDecimal("5");
-    private static final BigDecimal W_SKILL = new BigDecimal("0.4");
-    private static final BigDecimal W_IDLE = new BigDecimal("0.3");
-    private static final BigDecimal W_HISTORY = new BigDecimal("0.2");
-    private static final BigDecimal W_RESPONSE = new BigDecimal("0.1");
+    private static final BigDecimal W_SKILL = new BigDecimal("0.35");
+    private static final BigDecimal W_IDLE = new BigDecimal("0.25");
+    private static final BigDecimal W_HISTORY = new BigDecimal("0.15");
+    private static final BigDecimal W_RESPONSE = new BigDecimal("0.05");
+    /** 调度员能力评价分权重：评价分参与候选排序，改能力即改 AI 推荐 */
+    private static final BigDecimal W_ASSESSMENT = new BigDecimal("0.20");
+    /** 未评估时的中性分（3.00/5） */
+    private static final BigDecimal NEUTRAL_ASSESSMENT = new BigDecimal("0.6");
     private static final int SCALE = 6;
 
     public List<EngineerCandidateScore> score(String categoryCode, List<Engineer> engineers,
@@ -60,10 +64,15 @@ public class CandidateScorer {
             BigDecimal responseScore = responseScore(
                     responseMinutesByEngineerId == null || engineer.getId() == null
                             ? null : responseMinutesByEngineerId.get(engineer.getId()));
+            BigDecimal assessmentScore = engineer.getAssessmentScore() == null
+                    ? NEUTRAL_ASSESSMENT
+                    : engineer.getAssessmentScore().divide(FIVE, SCALE, RoundingMode.HALF_UP)
+                    .max(ZERO).min(ONE);
             BigDecimal engineerScore = W_SKILL.multiply(ONE)
                     .add(W_IDLE.multiply(idleRate))
                     .add(W_HISTORY.multiply(historyScore))
                     .add(W_RESPONSE.multiply(responseScore))
+                    .add(W_ASSESSMENT.multiply(assessmentScore))
                     .setScale(SCALE, RoundingMode.HALF_UP);
 
             result.add(EngineerCandidateScore.builder()
@@ -75,10 +84,13 @@ public class CandidateScorer {
                     .currentLoad(load)
                     .onDuty(engineer.getOnDuty())
                     .avgScore(engineer.getAvgScore())
+                    .skillLevel(engineer.getSkillLevel())
+                    .assessmentScoreRaw(engineer.getAssessmentScore())
                     .skillMatch(ONE)
                     .idleRate(idleRate)
                     .historyScore(historyScore)
                     .responseScore(responseScore)
+                    .assessmentScore(assessmentScore)
                     .engineerScore(engineerScore)
                     .build());
         }

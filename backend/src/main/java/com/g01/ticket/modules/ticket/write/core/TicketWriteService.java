@@ -103,6 +103,11 @@ public class TicketWriteService {
             newVersion = current.getVersion() + 1;
         }
 
+        // 4.5 回收订单：CAS 已把 version +1，此处同事务清空处理人及派单/接单/完成时间
+        if (cmd.getOperation() == TicketOperation.RECALL) {
+            store.clearAssignment(ticketId, newVersion);
+        }
+
         // 5. 状态日志：每次流转都写（含自环）；操作类型写进 remark
         String remark = cmd.getReason() != null
                 ? cmd.getOperation().getCode() + "：" + cmd.getReason()
@@ -159,6 +164,7 @@ public class TicketWriteService {
         switch (operation) {
             case SUBMIT:
             case REJECT:
+            case RECALL:
                 return TicketStatus.SUBMITTED;
             case AI_SUGGEST:
                 return TicketStatus.AI_SUGGESTED;
@@ -216,7 +222,8 @@ public class TicketWriteService {
         return operation == TicketOperation.SUBMIT_RESULT
                 || operation == TicketOperation.APPEND_RECORD
                 || operation == TicketOperation.ACCEPTANCE_REJECT
-                || operation == TicketOperation.REJECT;
+                || operation == TicketOperation.REJECT
+                || operation == TicketOperation.RECALL;
     }
 
     /** 读接口：当前状态下当前角色可执行的按钮。 */

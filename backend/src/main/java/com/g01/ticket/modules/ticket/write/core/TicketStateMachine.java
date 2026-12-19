@@ -59,6 +59,9 @@ public final class TicketStateMachine {
         add(TicketStatus.PROCESSING, TicketStatus.CLOSED, TicketOperation.ACCEPTANCE_PASS, reporterAndDispatcher);
         // 验收不通过：处理中 → 处理中（自环回流，异常分支）
         add(TicketStatus.PROCESSING, TicketStatus.PROCESSING, TicketOperation.ACCEPTANCE_REJECT, reporterAndDispatcher);
+        // 回收订单：已派单/处理中 → 已提交（清空处理人，重新进入待派单池）
+        add(TicketStatus.ASSIGNED, TicketStatus.SUBMITTED, TicketOperation.RECALL, dispatcher);
+        add(TicketStatus.PROCESSING, TicketStatus.SUBMITTED, TicketOperation.RECALL, dispatcher);
         // 强制关闭：任意非终态 → 已关闭（A 无 ADMIN，由调度员执行）
         for (TicketStatus from : TicketStatus.values()) {
             if (!from.isTerminal()) {

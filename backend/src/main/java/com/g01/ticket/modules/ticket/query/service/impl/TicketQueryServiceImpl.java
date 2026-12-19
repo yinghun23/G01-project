@@ -38,17 +38,12 @@ public class TicketQueryServiceImpl implements TicketQueryService {
     @Override
     public PageResult<TicketListItemVO> list(TicketPageQueryDTO query) {
         LoginUser user = UserContext.getRequired();
-        Long reporterId = null;
-        Long assigneeId = null;
         RoleCode role = user.getRole();
-        if (role == RoleCode.REPORTER) {
-            reporterId = user.getUserId();
-        } else if (role == RoleCode.ENGINEER) {
-            assigneeId = user.getUserId();
-        } else if (role != RoleCode.DISPATCHER) {
+        if (role != RoleCode.REPORTER && role != RoleCode.ENGINEER && role != RoleCode.DISPATCHER) {
             throw new BizException(ResultCode.FORBIDDEN, "当前角色不可查看工单");
         }
-        return pageQuery(query, reporterId, assigneeId);
+        // 三角色均可浏览全部工单的简略信息；完整详情由 detail() 按归属判定
+        return pageQuery(query, null, null);
     }
 
     @Override
@@ -66,12 +61,49 @@ public class TicketQueryServiceImpl implements TicketQueryService {
     @Override
     public TicketDetailVO detail(Long id) {
         LoginUser user = UserContext.getRequired();
-        TicketDetailVO detail = loadVisibleTicket(id, user);
+        TicketDetailVO detail = loadExistingTicket(id);
+        // 非归属人（提交人本人 / 被派工程师 / 调度员之外）不再报 403，
+        // 而是降级为简略信息，避免泄露描述、联系方式、处理记录与 AI 建议。
+        if (!canView(detail, user)) {
+            return toBrief(detail);
+        }
+        detail.setFullDetail(true);
         detail.setReporterPhone(PhoneMaskUtils.mask(detail.getReporterPhone()));
         detail.setAssigneePhone(PhoneMaskUtils.mask(detail.getAssigneePhone()));
         detail.setRecords(ticketQueryMapper.selectRecords(id));
         detail.setStatusLogs(ticketQueryMapper.selectStatusLogs(id));
         return detail;
+    }
+
+    /** 只校验工单是否存在，不做归属判定；归属判定留给 detail / statusLogs / records。 */
+    private TicketDetailVO loadExistingTicket(Long id) {
+        if (id == null) {
+            throw new BizException(ResultCode.PARAM_ERROR, "工单 id 不能为空");
+        }
+        TicketDetailVO detail = ticketQueryMapper.selectDetail(id);
+        if (detail == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "工单不存在");
+        }
+        return detail;
+    }
+
+    /** 简略信息：与列表项同级的字段，详细信息一律不下发。 */
+    private TicketDetailVO toBrief(TicketDetailVO d) {
+        TicketDetailVO brief = new TicketDetailVO();
+        brief.setId(d.getId());
+        brief.setTicketNo(d.getTicketNo());
+        brief.setTitle(d.getTitle());
+        brief.setCategoryId(d.getCategoryId());
+        brief.setCategoryName(d.getCategoryName());
+        brief.setPriority(d.getPriority());
+        brief.setStatus(d.getStatus());
+        brief.setReporterId(d.getReporterId());
+        brief.setReporterName(d.getReporterName());
+        brief.setAssigneeId(d.getAssigneeId());
+        brief.setAssigneeName(d.getAssigneeName());
+        brief.setSubmitTime(d.getSubmitTime());
+        brief.setFullDetail(false);
+        return brief;
     }
 
     @Override

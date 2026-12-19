@@ -42,6 +42,11 @@ public interface TicketWriteMapper extends BaseMapper<Ticket> {
     int updateWithVersion(@Param("patch") Ticket patch,
                           @Param("expectedVersion") int expectedVersion);
 
+    /** 回收订单：清空处理人相关字段（CAS 已把 version +1，此处不再改 version）。 */
+    @Update("UPDATE ticket SET assignee_id = NULL, assign_time = NULL, accept_time = NULL, finish_time = NULL "
+            + "WHERE id = #{id} AND version = #{expectedVersion}")
+    int clearAssignment(@Param("id") Long id, @Param("expectedVersion") int expectedVersion);
+
     /** 递增返工次数（验收不通过），与状态更新在同一事务。 */
     @Update("UPDATE ticket SET rework_count = rework_count + 1, version = version + 1 "
             + "WHERE id = #{id} AND version = #{expectedVersion}")

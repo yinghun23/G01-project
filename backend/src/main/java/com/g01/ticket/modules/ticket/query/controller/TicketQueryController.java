@@ -37,7 +37,7 @@ public class TicketQueryController {
 
     @GetMapping
     @RequireRole({RoleCode.REPORTER, RoleCode.ENGINEER, RoleCode.DISPATCHER})
-    @Operation(summary = "工单分页多条件列表", description = "角色不同数据范围不同；分页、筛选和排序在 SQL 中完成")
+    @Operation(summary = "工单分页多条件列表", description = "三个角色均可浏览全部工单的简略信息；分页、筛选和排序在 SQL 中完成")
     public Result<PageResult<TicketListItemVO>> list(@Valid @ParameterObject TicketPageQueryDTO query) {
         return Result.ok(ticketQueryService.list(query));
     }
@@ -51,7 +51,7 @@ public class TicketQueryController {
 
     @GetMapping("/{id}")
     @RequireRole({RoleCode.REPORTER, RoleCode.ENGINEER, RoleCode.DISPATCHER})
-    @Operation(summary = "工单联表详情", description = "返回分类、提交人、处理人、最新建议、处理记录、状态日志；越权返回 403")
+    @Operation(summary = "工单联表详情", description = "归属人返回完整详情；其他角色仅返回简略信息（fullDetail=false，不含描述、联系方式、建议与处理记录）")
     public Result<TicketDetailVO> detail(
             @Parameter(description = "工单 id", required = true) @PathVariable("id") Long id) {
         return Result.ok(ticketQueryService.detail(id));

@@ -34,10 +34,9 @@ public class TicketWriteController {
 
     @PostMapping("/submit")
     @RequireRole(RoleCode.REPORTER)
-    @Operation(summary = "提交工单并生成AI建议", description = "提交后由C的建议引擎同步生成建议，状态 SUBMITTED → AI_SUGGESTED")
+    @Operation(summary = "提交工单并生成AI建议", description = "提交后由C的建议引擎同步自动生成建议，状态 SUBMITTED → AI_SUGGESTED；返回新建工单 id 以便前端直接查看建议")
     public Result<Long> submit(@Valid @RequestBody SubmitTicketDTO dto) {
-        TicketWriteResult result = facade.submitAndSuggest(dto.toCommand(), UserContext.getUserId());
-        return Result.ok(result.getTicketId());
+        return Result.ok(facade.submitAndSuggest(dto.toCommand(), UserContext.getUserId()).getTicketId());
     }
 
     @PostMapping("/{id}/adopt")
@@ -115,6 +114,17 @@ public class TicketWriteController {
     public Result<Void> rework(@PathVariable Long id, @Valid @RequestBody RejectDTO dto) {
         facade.write(new TicketCommand()
                         .op(TicketOperation.ACCEPTANCE_REJECT).ticket(id).req(dto.getRequestId())
+                        .reason(dto.getReason()),
+                UserContext.getRole(), UserContext.getUserId());
+        return Result.ok();
+    }
+
+    @PostMapping("/{id}/recall")
+    @RequireRole(RoleCode.DISPATCHER)
+    @Operation(summary = "回收订单", description = "已派单/处理中 → 已提交，清空处理人，原因必填；写状态日志与处理记录，可重新派单")
+    public Result<Void> recall(@PathVariable Long id, @Valid @RequestBody RejectDTO dto) {
+        facade.write(new TicketCommand()
+                        .op(TicketOperation.RECALL).ticket(id).req(dto.getRequestId())
                         .reason(dto.getReason()),
                 UserContext.getRole(), UserContext.getUserId());
         return Result.ok();

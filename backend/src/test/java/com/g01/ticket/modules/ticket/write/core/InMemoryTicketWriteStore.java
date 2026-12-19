@@ -65,6 +65,19 @@ public class InMemoryTicketWriteStore implements TicketWriteStore {
     }
 
     @Override
+    public int clearAssignment(Long id, int expectedVersion) {
+        TicketRow stored = tickets.get(id);
+        if (stored == null || stored.getVersion() != expectedVersion) {
+            return 0;
+        }
+        stored.setAssigneeId(null);
+        stored.setAssignTime(null);
+        stored.setAcceptTime(null);
+        stored.setFinishTime(null);
+        return 1;
+    }
+
+    @Override
     public void insertStatusLog(Long ticketId, TicketStatus from, TicketStatus to,
                                 TicketOperation operation, Long operatorId,
                                 TicketRole role, String remark) {

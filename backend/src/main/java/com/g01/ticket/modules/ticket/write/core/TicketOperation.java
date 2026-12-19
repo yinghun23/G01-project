@@ -16,6 +16,7 @@ public enum TicketOperation {
     APPEND_RECORD,   // 追加处理记录（状态不变）
     ACCEPTANCE_PASS, // 验收通过 → CLOSED
     ACCEPTANCE_REJECT,// 验收不通过 → 返工（状态回到 PROCESSING）
+    RECALL,          // 回收订单 → 退回已提交，清空处理人（可重新派单）
     FORCE_CLOSE;     // 强制关闭 → CLOSED
 
     public String getCode() {

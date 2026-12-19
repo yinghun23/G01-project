@@ -38,6 +38,21 @@ public class Engineer {
 
     private BigDecimal avgScore;
 
+    /** 从业年限 */
+    private Integer experienceYears;
+
+    /** 能力等级 JUNIOR / MIDDLE / SENIOR / EXPERT */
+    private String skillLevel;
+
+    /** 调度员评语 */
+    private String evaluation;
+
+    /** 调度员能力评价分 0-5，参与 AI 候选打分 */
+    private BigDecimal assessmentScore;
+
+    /** 最近一次评估时间 */
+    private LocalDateTime assessmentTime;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 

@@ -49,13 +49,43 @@ class RuleDispatchAdvisorTest {
         assertThat(result.getSuggestedCategoryId()).isEqualTo(1L);
         assertThat(result.getCategoryScore()).isEqualByComparingTo("1.0");
         assertThat(result.getCandidates()).hasSize(2);
-        assertThat(result.getSuggestedEngineerId()).isEqualTo(1L);
-        // 0.4*1 + 0.3*(1-1/5) + 0.2*(4.8/5) + 0.1*1 = 0.932
-        assertThat(result.getEngineerScore()).isEqualByComparingTo("0.932");
-        // 0.6*1 + 0.4*0.932 = 0.9728 -> 0.973
-        assertThat(result.getConfidence()).isEqualByComparingTo("0.973");
+        assertThat(result.getSuggestedEngineerId()).isEqualTo(4L);
+        // 0.35*1 + 0.25*1 + 0.15*(4.0/5) + 0.05*0.6 + 0.20*0.6(未评估中性) = 0.870
+        assertThat(result.getEngineerScore()).isEqualByComparingTo("0.870");
+        // 0.6*1 + 0.4*0.870 = 0.948
+        assertThat(result.getConfidence()).isEqualByComparingTo("0.948");
         assertThat(result.isLowConfidence()).isFalse();
-        assertThat(result.getReason()).contains("张明", "负载 1/5", "响应速度 1.000", "置信度 0.973");
+        assertThat(result.getReason()).contains("陈洁", "负载 0/5", "能力评价", "置信度 0.948");
+    }
+
+    @Test
+    void assessmentScoreChangesRecommendedEngineer() {
+        TicketCategory ac = category(1L, "AC", 1, "空调,不制冷", 1);
+        Engineer zhang = engineer(1L, 5L, "张明", "AC", 5, 1, 1, "4.80");
+        Engineer chen = engineer(4L, 8L, "陈洁", "AC", 5, 0, 1, "4.00");
+        Map<Long, BigDecimal> response = new HashMap<>();
+        response.put(1L, new BigDecimal("10"));
+        response.put(4L, new BigDecimal("40"));
+        var builder = DispatchContext.builder()
+                .title("教室空调不制冷")
+                .description("不制冷")
+                .categories(List.of(ac))
+                .engineers(List.of(zhang, chen))
+                .responseMinutesByEngineerId(response);
+
+        // 调度员给张明极高评价分、陈洁中等：张明胜出
+        zhang.setAssessmentScore(new BigDecimal("5.00"));
+        chen.setAssessmentScore(new BigDecimal("3.00"));
+        DispatchSuggestion high = advisor.suggest(builder.build());
+        assertThat(high.getSuggestedEngineerId()).isEqualTo(1L);
+        assertThat(high.getReason()).contains("能力评价 5.00");
+
+        // 反过来：张明评价分归零、陈洁满分，推荐立刻切换
+        zhang.setAssessmentScore(new BigDecimal("0.00"));
+        chen.setAssessmentScore(new BigDecimal("5.00"));
+        DispatchSuggestion low = advisor.suggest(builder.build());
+        assertThat(low.getSuggestedEngineerId()).isEqualTo(4L);
+        assertThat(low.getCandidates().get(0).getAssessmentScoreRaw()).isEqualByComparingTo("5.00");
     }
 
     @Test
@@ -132,8 +162,8 @@ class RuleDispatchAdvisorTest {
         DispatchSuggestion result = advisor.suggest(context);
 
         assertThat(result.getCategoryScore()).isEqualByComparingTo("0.166667");
-        // 0.6*(1/6) + 0.4*0.992 = 0.4968 -> 0.497
-        assertThat(result.getConfidence()).isEqualByComparingTo("0.497");
+        // 0.6*(1/6) + 0.4*0.914 = 0.4656 -> 0.466
+        assertThat(result.getConfidence()).isEqualByComparingTo("0.466");
         assertThat(result.isLowConfidence()).isTrue();
         assertThat(result.getReason()).startsWith("【低置信】");
     }

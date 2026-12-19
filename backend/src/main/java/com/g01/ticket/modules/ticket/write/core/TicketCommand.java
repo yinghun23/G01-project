@@ -91,9 +91,11 @@ public final class TicketCommand {
                 && targetId == null && operation == TicketOperation.ASSIGN) {
             throw new IllegalArgumentException("派单必须提供 targetId");
         }
-        if ((operation == TicketOperation.REJECT || operation == TicketOperation.ACCEPTANCE_REJECT)
+        if ((operation == TicketOperation.REJECT
+                || operation == TicketOperation.ACCEPTANCE_REJECT
+                || operation == TicketOperation.RECALL)
                 && (reason == null || reason.trim().isEmpty())) {
-            throw new IllegalArgumentException("驳回/返工必须提供原因");
+            throw new IllegalArgumentException("驳回/返工/回收必须提供原因");
         }
     }
 

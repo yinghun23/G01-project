@@ -31,6 +31,8 @@ public class TicketDetailVO {
     @Schema(description = "处理人手机号，中间四位打码")
     private String assigneePhone;
     private String status;
+    @Schema(description = "是否返回完整详情；false 表示当前用户非工单归属人，仅返回简略信息")
+    private boolean fullDetail = true;
     private Integer reworkCount;
     private Integer version;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

@@ -87,6 +87,11 @@ public class MyBatisTicketWriteStore implements TicketWriteStore {
     }
 
     @Override
+    public int clearAssignment(Long id, int expectedVersion) {
+        return ticketMapper.clearAssignment(id, expectedVersion);
+    }
+
+    @Override
     public void insertStatusLog(Long ticketId, TicketStatus from, TicketStatus to,
                                 TicketOperation operation, Long operatorId,
                                 TicketRole role, String remark) {

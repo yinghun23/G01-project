@@ -24,9 +24,15 @@ public class EngineerCandidateScore {
     private Integer currentLoad;
     private Integer onDuty;
     private BigDecimal avgScore;
+    /** 调度员评定的能力等级 */
+    private String skillLevel;
+    /** 调度员能力评价原始分 0-5 */
+    private BigDecimal assessmentScoreRaw;
     private BigDecimal skillMatch;
     private BigDecimal idleRate;
     private BigDecimal historyScore;
     private BigDecimal responseScore;
+    /** 能力评价归一化得分 0-1 */
+    private BigDecimal assessmentScore;
     private BigDecimal engineerScore;
 }

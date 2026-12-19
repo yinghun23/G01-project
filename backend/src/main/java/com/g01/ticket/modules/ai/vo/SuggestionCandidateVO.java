@@ -18,6 +18,10 @@ public class SuggestionCandidateVO {
     private Integer capacity;
     private Integer currentLoad;
     private Integer onDuty;
+    @Schema(description = "调度员评定的能力等级")
+    private String skillLevel;
+    @Schema(description = "调度员能力评价分 0-5")
+    private BigDecimal assessmentScore;
     private BigDecimal skillMatch;
     private BigDecimal idleRate;
     private BigDecimal historyScore;

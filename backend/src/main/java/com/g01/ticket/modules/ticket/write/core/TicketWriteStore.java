@@ -19,6 +19,9 @@ public interface TicketWriteStore {
     /** 乐观锁 CAS：WHERE id=? AND version=?，返回影响行数。 */
     int updateWithVersion(Long id, int expectedVersion, TicketRow patch);
 
+    /** 回收订单：清空处理人及派单/接单/完成时间（CAS 之后同事务调用，version 传新值）。 */
+    int clearAssignment(Long id, int expectedVersion);
+
     void insertStatusLog(Long ticketId, TicketStatus from, TicketStatus to,
                          TicketOperation operation, Long operatorId,
                          TicketRole role, String remark);

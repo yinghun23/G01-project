@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS ai_suggestion;
 DROP TABLE IF EXISTS ticket_status_log;
 DROP TABLE IF EXISTS ticket_record;
 DROP TABLE IF EXISTS ticket;
+DROP TABLE IF EXISTS engineer_assessment_log;
 DROP TABLE IF EXISTS engineer;
 DROP TABLE IF EXISTS ticket_category;
 DROP TABLE IF EXISTS sys_user;
@@ -60,12 +61,40 @@ CREATE TABLE engineer (
     current_load INT NOT NULL DEFAULT 0,
     on_duty TINYINT NOT NULL DEFAULT 1,
     avg_score DECIMAL(3,2) NOT NULL DEFAULT 0.00,
+    experience_years INT NOT NULL DEFAULT 0,
+    skill_level VARCHAR(20) NOT NULL DEFAULT 'JUNIOR',
+    evaluation VARCHAR(500) NOT NULL DEFAULT '',
+    assessment_score DECIMAL(3,2) NOT NULL DEFAULT 3.00,
+    assessment_time DATETIME NULL,
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_id (user_id),
     KEY idx_duty_load (on_duty, current_load),
     CONSTRAINT fk_engineer_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 3.1 工程师能力评估留痕
+CREATE TABLE engineer_assessment_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    engineer_id BIGINT UNSIGNED NOT NULL,
+    operator_id BIGINT UNSIGNED NOT NULL,
+    operator_name VARCHAR(50) NOT NULL DEFAULT '',
+    skill_level_before VARCHAR(20) NULL,
+    skill_level_after VARCHAR(20) NULL,
+    assessment_score_before DECIMAL(3,2) NULL,
+    assessment_score_after DECIMAL(3,2) NULL,
+    experience_years_before INT NULL,
+    experience_years_after INT NULL,
+    skills_before VARCHAR(255) NULL,
+    skills_after VARCHAR(255) NULL,
+    evaluation VARCHAR(500) NULL,
+    change_summary VARCHAR(500) NOT NULL DEFAULT '',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_engineer_time (engineer_id, create_time),
+    CONSTRAINT fk_assessment_engineer FOREIGN KEY (engineer_id) REFERENCES engineer (id)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

@@ -44,6 +44,17 @@ INSERT INTO engineer (id, user_id, name, group_name, skills, capacity, current_l
     (9, 13, '郑雪', '综合服务组', 'AC,ELEC,OTHER', 2, 2, 1, '4.90', '2026-11-20 09:00:00', '2026-11-20 09:00:00'),
     (10, 14, '孙涛', '网络运维组', 'AC,NET,PROJ', 5, 0, 0, '4.00', '2026-11-20 09:00:00', '2026-11-20 09:00:00');
 
+UPDATE engineer SET experience_years=12, skill_level='EXPERT', assessment_score=4.90, evaluation='制冷组资深骨干，可带教新人' WHERE id=1;
+UPDATE engineer SET experience_years=8, skill_level='SENIOR', assessment_score=4.50, evaluation='网络与投影系统主力' WHERE id=2;
+UPDATE engineer SET experience_years=6, skill_level='SENIOR', assessment_score=4.70, evaluation='后勤多面手，响应稳定' WHERE id=3;
+UPDATE engineer SET experience_years=10, skill_level='SENIOR', assessment_score=4.20, evaluation='锁具与清洁类经验丰富' WHERE id=4;
+UPDATE engineer SET experience_years=7, skill_level='MIDDLE', assessment_score=4.30, evaluation='网络组骨干' WHERE id=5;
+UPDATE engineer SET experience_years=9, skill_level='SENIOR', assessment_score=4.40, evaluation='电梯与消防专项负责人' WHERE id=6;
+UPDATE engineer SET experience_years=5, skill_level='MIDDLE', assessment_score=4.10, evaluation='制冷组熟练工程师' WHERE id=7;
+UPDATE engineer SET experience_years=4, skill_level='MIDDLE', assessment_score=3.90, evaluation='保洁与消防覆盖全面' WHERE id=8;
+UPDATE engineer SET experience_years=3, skill_level='JUNIOR', assessment_score=3.60, evaluation='制冷组新人' WHERE id=9;
+UPDATE engineer SET experience_years=2, skill_level='JUNIOR', assessment_score=3.40, evaluation='网络组新人' WHERE id=10;
+
 INSERT INTO ticket (id, ticket_no, title, description, location, category_id, priority, reporter_id, assignee_id, status, rework_count, request_id, version, submit_time, assign_time, accept_time, finish_time, close_time, create_time, update_time) VALUES
     (1, 'T20261201001', '3号教学楼502空调不制冷', '教室空调不制冷，漏水滴水，还有异味，请尽快处理。', '3号教学楼 502', 1, 2, 1, 5, 'CLOSED', 0, 'seed-req-001', 4, '2026-12-01 09:00:00', '2026-12-01 09:15:00', '2026-12-01 09:25:00', '2026-12-01 10:30:00', '2026-12-01 10:45:00', '2026-12-01 09:00:00', '2026-12-01 10:45:00'),
     (2, 'T20261202001', '图书馆网络断网，wifi连不上', '网络断开，wifi连不上，网速慢，影响查阅资料。', '图书馆 2 楼自习区', 3, 2, 2, 6, 'CLOSED', 0, 'seed-req-002', 4, '2026-12-02 10:00:00', '2026-12-02 10:10:00', '2026-12-02 10:20:00', '2026-12-02 11:10:00', '2026-12-02 11:25:00', '2026-12-02 10:00:00', '2026-12-02 11:25:00'),

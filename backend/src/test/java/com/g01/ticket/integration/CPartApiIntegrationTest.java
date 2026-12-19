@@ -42,24 +42,24 @@ class CPartApiIntegrationTest {
     private JwtUtil jwtUtil;
 
     @Test
-    void ticketListRespectsRoleScopeAndPageSizeCap() throws Exception {
+    void ticketListShowsAllTicketsToEveryRoleAndCapsPageSize() throws Exception {
         JsonNode dispatcher = getJson("/api/tickets", "15", "pageSize", "100");
         assertThat(dispatcher.path("code").asInt()).isEqualTo(200);
         assertThat(dispatcher.path("data").path("total").asLong()).isEqualTo(15);
         assertThat(dispatcher.path("data").path("pageSize").asLong()).isEqualTo(50);
 
-        JsonNode reporter = getJson("/api/tickets", "1", "pageSize", "50");
-        assertThat(reporter.path("data").path("total").asLong()).isEqualTo(7);
-        for (JsonNode record : reporter.path("data").path("list")) {
+        // 三个角色都能看到全部工单的简略信息，完整详情由 /tickets/{id} 按归属降级
+        assertThat(getJson("/api/tickets", "1", "pageSize", "50").path("data").path("total").asLong())
+                .isEqualTo(15);
+        assertThat(getJson("/api/tickets", "5", "pageSize", "50").path("data").path("total").asLong())
+                .isEqualTo(15);
+
+        // 「仅我的」入口仍按归属过滤
+        JsonNode reporterMine = getJson("/api/tickets/mine", "1", "pageSize", "50");
+        assertThat(reporterMine.path("data").path("total").asLong()).isEqualTo(7);
+        for (JsonNode record : reporterMine.path("data").path("list")) {
             assertThat(record.path("reporterId").asLong()).isEqualTo(1L);
         }
-
-        JsonNode engineer = getJson("/api/tickets", "5", "pageSize", "50");
-        assertThat(engineer.path("data").path("total").asLong()).isEqualTo(3);
-        for (JsonNode record : engineer.path("data").path("list")) {
-            assertThat(record.path("assigneeId").asLong()).isEqualTo(5L);
-        }
-
         JsonNode engineerMine = getJson("/api/tickets/mine", "6", "pageSize", "50");
         assertThat(engineerMine.path("data").path("total").asLong()).isEqualTo(1);
     }
@@ -86,7 +86,7 @@ class CPartApiIntegrationTest {
     }
 
     @Test
-    void ticketDetailIsMaskedAndProtectedByVisibility() throws Exception {
+    void ticketDetailIsMaskedForOwnerAndBriefForOthers() throws Exception {
         JsonNode detail = getJson("/api/tickets/1", "15");
         JsonNode data = detail.path("data");
         assertThat(data.path("categoryName").asText()).isEqualTo("空调");
@@ -97,10 +97,31 @@ class CPartApiIntegrationTest {
         assertThat(data.path("statusLogs")).hasSize(5);
         assertThat(data.path("submitTime").asText()).isEqualTo("2026-12-01 09:00:00");
 
-        assertThat(getJson("/api/tickets/1", "1").path("code").asInt()).isEqualTo(200);
-        assertThat(getJson("/api/tickets/2", "1").path("code").asInt()).isEqualTo(403);
-        assertThat(getJson("/api/tickets/1", "6").path("code").asInt()).isEqualTo(403);
-        assertThat(getJson("/api/tickets/2", "6").path("code").asInt()).isEqualTo(200);
+        JsonNode reporterOwn = getJson("/api/tickets/1", "1");
+        assertThat(reporterOwn.path("code").asInt()).isEqualTo(200);
+        assertThat(reporterOwn.path("data").path("fullDetail").asBoolean()).isTrue();
+
+        // 非归属人不再 403，而是只拿到简略信息
+        JsonNode reporterBrief = getJson("/api/tickets/2", "1");
+        assertThat(reporterBrief.path("code").asInt()).isEqualTo(200);
+        assertThat(reporterBrief.path("data").path("fullDetail").asBoolean()).isFalse();
+        assertThat(reporterBrief.path("data").path("title").asText()).isNotEmpty();
+        assertThat(reporterBrief.path("data").path("description").asText()).isEmpty();
+        assertThat(reporterBrief.path("data").path("reporterPhone").asText()).isEmpty();
+        assertThat(reporterBrief.path("data").path("latestSuggestion").isMissingNode()
+                || reporterBrief.path("data").path("latestSuggestion").isNull()).isTrue();
+        assertThat(reporterBrief.path("data").path("records")).hasSize(0);
+        assertThat(reporterBrief.path("data").path("statusLogs")).hasSize(0);
+
+        JsonNode engineerBrief = getJson("/api/tickets/1", "6");
+        assertThat(engineerBrief.path("data").path("fullDetail").asBoolean()).isFalse();
+        JsonNode engineerOwn = getJson("/api/tickets/2", "6");
+        assertThat(engineerOwn.path("code").asInt()).isEqualTo(200);
+        assertThat(engineerOwn.path("data").path("fullDetail").asBoolean()).isTrue();
+
+        // 单查记录/日志端点仍做归属校验，避免绕过简略视图
+        assertThat(getJson("/api/tickets/2/status-logs", "1").path("code").asInt()).isEqualTo(403);
+        assertThat(getJson("/api/tickets/2/records", "1").path("code").asInt()).isEqualTo(403);
         assertThat(getJson("/api/tickets/9999", "15").path("code").asInt()).isEqualTo(404);
 
         JsonNode noAuth = perform(get("/api/tickets/1"));

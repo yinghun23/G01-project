@@ -78,6 +78,11 @@ CREATE TABLE `engineer` (
     `current_load` int             NOT NULL DEFAULT 0 COMMENT '当前在处理工单数',
     `on_duty`      tinyint         NOT NULL DEFAULT 1 COMMENT '1 在岗，0 离岗',
     `avg_score`    decimal(3, 2)   NOT NULL DEFAULT 0.00 COMMENT '该类历史平均评分',
+    `experience_years` int         NOT NULL DEFAULT 0 COMMENT '从业年限',
+    `skill_level`  varchar(20)     NOT NULL DEFAULT 'JUNIOR' COMMENT '能力等级 JUNIOR/MIDDLE/SENIOR/EXPERT',
+    `evaluation`   varchar(500)    NOT NULL DEFAULT '' COMMENT '调度员评语',
+    `assessment_score` decimal(3,2) NOT NULL DEFAULT 3.00 COMMENT '调度员能力评价分 0-5，参与 AI 候选打分',
+    `assessment_time` datetime     NULL COMMENT '最近一次评估时间',
     `create_time`  datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `update_time`  datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -88,6 +93,33 @@ CREATE TABLE `engineer` (
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='工程师档案（主数据）';
+
+-- ---------------------------------------------------------------------
+-- 3.1 工程师能力评估留痕
+-- ---------------------------------------------------------------------
+CREATE TABLE `engineer_assessment_log` (
+    `id`           bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `engineer_id`  bigint unsigned NOT NULL COMMENT '工程师档案 id',
+    `operator_id`  bigint unsigned NOT NULL COMMENT '操作人 sys_user.id',
+    `operator_name` varchar(50)   NOT NULL DEFAULT '' COMMENT '操作人姓名',
+    `skill_level_before` varchar(20)      DEFAULT NULL,
+    `skill_level_after`  varchar(20)      DEFAULT NULL,
+    `assessment_score_before` decimal(3,2) DEFAULT NULL,
+    `assessment_score_after`  decimal(3,2) DEFAULT NULL,
+    `experience_years_before` int          DEFAULT NULL,
+    `experience_years_after`  int          DEFAULT NULL,
+    `skills_before` varchar(255)           DEFAULT NULL,
+    `skills_after`  varchar(255)           DEFAULT NULL,
+    `evaluation`   varchar(500)            DEFAULT NULL COMMENT '本次评语',
+    `change_summary` varchar(500) NOT NULL DEFAULT '' COMMENT '变更摘要',
+    `create_time`  datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_engineer_time` (`engineer_id`, `create_time`),
+    CONSTRAINT `fk_assessment_engineer` FOREIGN KEY (`engineer_id`) REFERENCES `engineer` (`id`)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci COMMENT ='工程师能力评估留痕';
 
 -- ---------------------------------------------------------------------
 -- 4. 工单（业务单据）

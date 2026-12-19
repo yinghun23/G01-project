@@ -176,6 +176,8 @@ public class RuleDispatchAdvisor implements DispatchAdvisor {
                     .append("；历史评分 ").append(selected.getAvgScore() == null ? "0.00" : selected.getAvgScore().setScale(2, RoundingMode.HALF_UP))
                     .append("/5→").append(format(selected.getHistoryScore()))
                     .append("；响应速度 ").append(format(selected.getResponseScore()))
+                    .append("；能力评价 ").append(selected.getAssessmentScoreRaw() == null ? "未评估" : selected.getAssessmentScoreRaw().setScale(2, RoundingMode.HALF_UP).toPlainString())
+                    .append("/5→").append(format(selected.getAssessmentScore()))
                     .append("；工程师得分 ").append(format(selected.getEngineerScore())).append("）；");
         }
         reason.append("置信度 ").append(format(confidence));

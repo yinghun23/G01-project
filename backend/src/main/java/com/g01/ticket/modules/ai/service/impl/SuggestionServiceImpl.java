@@ -285,6 +285,8 @@ public class SuggestionServiceImpl implements SuggestionService {
             vo.setCapacity(score.getCapacity());
             vo.setCurrentLoad(score.getCurrentLoad());
             vo.setOnDuty(score.getOnDuty());
+            vo.setSkillLevel(score.getSkillLevel());
+            vo.setAssessmentScore(score.getAssessmentScoreRaw());
             vo.setSkillMatch(scale3(score.getSkillMatch()));
             vo.setIdleRate(scale3(score.getIdleRate()));
             vo.setHistoryScore(scale3(score.getHistoryScore()));
