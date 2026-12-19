@@ -1,0 +1,346 @@
+/* ============================================================
+   G01 智能工单分派助手 · 浅色青绿主题
+   设计令牌与布局语言参考「慢病管理系统」前端：
+   浅色背景 + 白色卡片 + 细分割线 + 青绿主色（EP 主题通过 CSS 变量桥接）
+   ============================================================ */
+
+:root {
+  --c-primary: #00a8a0;
+  --c-primary-2: #008f88;
+  --c-primary-deep: #007a74;
+  --c-purple: #6b7fd7;
+  --c-magenta: #e06a9a;
+  --c-success: #4fa96a;
+  --c-warning: #e09a3c;
+  --c-danger: #e5645f;
+  --c-info: #8b98a8;
+
+  --bg-root: #f7f9fb;
+  --bg-panel: #ffffff;
+  --bg-elevate: #ffffff;
+  --bg-hover: #f2f6f8;
+
+  --line: #e9eef2;
+  --line-strong: #dde5ea;
+
+  --t-main: #26303a;
+  --t-sub: #5b6b7a;
+  --t-dim: #93a1ae;
+
+  --glow-primary: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.04);
+  --glow-danger: 0 2px 10px rgba(229, 100, 95, 0.14);
+
+  /* ---- Element Plus 主题桥接（换主色只改 --c-primary）---- */
+  --el-color-primary: var(--c-primary);
+  --el-color-primary-dark-2: var(--c-primary-2);
+  --el-color-primary-light-3: color-mix(in srgb, var(--c-primary) 70%, #ffffff);
+  --el-color-primary-light-5: color-mix(in srgb, var(--c-primary) 50%, #ffffff);
+  --el-color-primary-light-7: color-mix(in srgb, var(--c-primary) 30%, #ffffff);
+  --el-color-primary-light-8: color-mix(in srgb, var(--c-primary) 20%, #ffffff);
+  --el-color-primary-light-9: color-mix(in srgb, var(--c-primary) 10%, #ffffff);
+
+  --el-color-success: var(--c-success);
+  --el-color-success-dark-2: color-mix(in srgb, var(--c-success) 85%, #000000);
+  --el-color-success-light-3: color-mix(in srgb, var(--c-success) 70%, #ffffff);
+  --el-color-success-light-5: color-mix(in srgb, var(--c-success) 50%, #ffffff);
+  --el-color-success-light-7: color-mix(in srgb, var(--c-success) 30%, #ffffff);
+  --el-color-success-light-8: color-mix(in srgb, var(--c-success) 20%, #ffffff);
+  --el-color-success-light-9: color-mix(in srgb, var(--c-success) 10%, #ffffff);
+
+  --el-color-warning: var(--c-warning);
+  --el-color-warning-dark-2: color-mix(in srgb, var(--c-warning) 85%, #000000);
+  --el-color-warning-light-3: color-mix(in srgb, var(--c-warning) 70%, #ffffff);
+  --el-color-warning-light-5: color-mix(in srgb, var(--c-warning) 50%, #ffffff);
+  --el-color-warning-light-7: color-mix(in srgb, var(--c-warning) 30%, #ffffff);
+  --el-color-warning-light-8: color-mix(in srgb, var(--c-warning) 20%, #ffffff);
+  --el-color-warning-light-9: color-mix(in srgb, var(--c-warning) 10%, #ffffff);
+
+  --el-color-danger: var(--c-danger);
+  --el-color-danger-dark-2: color-mix(in srgb, var(--c-danger) 85%, #000000);
+  --el-color-danger-light-3: color-mix(in srgb, var(--c-danger) 70%, #ffffff);
+  --el-color-danger-light-5: color-mix(in srgb, var(--c-danger) 50%, #ffffff);
+  --el-color-danger-light-7: color-mix(in srgb, var(--c-danger) 30%, #ffffff);
+  --el-color-danger-light-8: color-mix(in srgb, var(--c-danger) 20%, #ffffff);
+  --el-color-danger-light-9: color-mix(in srgb, var(--c-danger) 10%, #ffffff);
+
+  --el-color-error: var(--c-danger);
+  --el-color-error-dark-2: color-mix(in srgb, var(--c-danger) 85%, #000000);
+  --el-color-error-light-3: color-mix(in srgb, var(--c-danger) 70%, #ffffff);
+  --el-color-error-light-5: color-mix(in srgb, var(--c-danger) 50%, #ffffff);
+  --el-color-error-light-7: color-mix(in srgb, var(--c-danger) 30%, #ffffff);
+  --el-color-error-light-8: color-mix(in srgb, var(--c-danger) 20%, #ffffff);
+  --el-color-error-light-9: color-mix(in srgb, var(--c-danger) 10%, #ffffff);
+
+  --el-color-info: var(--c-info);
+  --el-color-info-dark-2: color-mix(in srgb, var(--c-info) 85%, #000000);
+  --el-color-info-light-3: color-mix(in srgb, var(--c-info) 70%, #ffffff);
+  --el-color-info-light-5: color-mix(in srgb, var(--c-info) 50%, #ffffff);
+  --el-color-info-light-7: color-mix(in srgb, var(--c-info) 30%, #ffffff);
+  --el-color-info-light-8: color-mix(in srgb, var(--c-info) 20%, #ffffff);
+  --el-color-info-light-9: color-mix(in srgb, var(--c-info) 10%, #ffffff);
+
+  --el-text-color-primary: var(--t-main);
+  --el-text-color-regular: var(--t-sub);
+  --el-text-color-secondary: var(--t-dim);
+  --el-border-color: var(--line-strong);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+  --el-bg-color: var(--bg-panel);
+  --el-bg-color-page: var(--bg-root);
+  --el-border-radius-base: 6px;
+
+  /* ---- 旧令牌别名（页面 scoped 样式里仍引用 --g01-*）---- */
+  --g01-primary: var(--c-primary);
+  --g01-bg: var(--bg-root);
+  --g01-card: var(--bg-panel);
+  --g01-border: var(--line);
+  --g01-text: var(--t-main);
+  --g01-text-secondary: var(--t-sub);
+  --g01-radius: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  font-size: 14px;
+  color: var(--t-main);
+  background: var(--bg-root);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--c-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--c-primary-2);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c8cdd4;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8aeb6;
+}
+
+h1,
+h2,
+h3,
+.el-dialog__title {
+  letter-spacing: 0.4px;
+}
+
+.el-table,
+.el-descriptions,
+.el-pagination {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 页面容器 ---------- */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+  letter-spacing: 0.4px;
+  color: var(--t-main);
+}
+
+.page-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--t-sub);
+  letter-spacing: 0.2px;
+}
+
+/* ---------- 面板（白色卡片 + 细线） ---------- */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px 20px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--t-main);
+}
+
+.panel-title .el-icon {
+  color: var(--c-primary);
+}
+
+.panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.panel-title-row .panel-title {
+  margin: 0;
+}
+
+/* 参考风格的卡片标题：左侧青绿竖条 */
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--t-main);
+  margin-bottom: 14px;
+  padding-left: 10px;
+  position: relative;
+}
+
+.card-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--c-primary);
+}
+
+.muted {
+  color: var(--t-sub);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.mono {
+  font-family: Consolas, Monaco, ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.mb12 {
+  margin-bottom: 12px;
+}
+
+.text-warning {
+  color: #c97f1f;
+}
+
+.text-danger {
+  color: #d9534f;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.empty-block {
+  padding: 8px 0 16px;
+}
+
+/* ---------- Element Plus 细节 ---------- */
+.el-button {
+  border-radius: 6px;
+}
+
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: 6px;
+}
+
+.el-dialog {
+  border-radius: 8px;
+}
+
+.el-card {
+  border-color: var(--line);
+}
+
+.el-table {
+  --el-table-header-bg-color: #f5f7fa;
+  --el-table-header-text-color: #303133;
+  --el-table-text-color: #303133;
+  --el-table-border-color: #ebeef5;
+  --el-table-row-hover-bg-color: #f5f7fa;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 500;
+  color: var(--t-sub);
+  background: #fbfcfd;
+}
+
+.el-table .clickable-row {
+  cursor: pointer;
+}
+
+.ticket-no {
+  color: var(--t-sub);
+  font-size: 12.5px;
+}
+
+.ticket-title {
+  font-weight: 600;
+  color: var(--t-main);
+}
+
+.opt-meta {
+  float: right;
+  color: var(--t-dim);
+  font-size: 12px;
+  margin-left: 12px;
+}
