@@ -16,6 +16,12 @@ public class InMemoryTicketWriteStore implements TicketWriteStore {
     private final List<String> statusLogs = Collections.synchronizedList(new ArrayList<>());
     private final List<String> records = Collections.synchronizedList(new ArrayList<>());
     private final List<String> loadAdjustments = Collections.synchronizedList(new ArrayList<>());
+    private final Map<Long, EngineerSlot> engineerSlots = new ConcurrentHashMap<>();
+
+    public InMemoryTicketWriteStore() {
+        // 测试默认：userId=5 的工程师在岗、容量 5、负载 1
+        engineerSlots.put(5L, new EngineerSlot(5L, 5, 1, 1));
+    }
 
     /** 模拟「读出旧版本后另一事务抢先更新」的时序。 */
     private Long nextBumpId;
@@ -81,6 +87,21 @@ public class InMemoryTicketWriteStore implements TicketWriteStore {
     @Override
     public void adjustEngineerLoad(Long engineerUserId, int delta) {
         loadAdjustments.add(engineerUserId + ":" + delta);
+        EngineerSlot s = engineerSlots.get(engineerUserId);
+        if (s != null) {
+            int load = Math.max(0, (s.currentLoad() == null ? 0 : s.currentLoad()) + delta);
+            engineerSlots.put(engineerUserId,
+                    new EngineerSlot(s.engineerId(), s.capacity(), load, s.onDuty()));
+        }
+    }
+
+    @Override
+    public EngineerSlot findEngineerSlot(Long engineerUserId) {
+        return engineerUserId == null ? null : engineerSlots.get(engineerUserId);
+    }
+
+    public void putEngineerSlot(Long userId, int capacity, int currentLoad, int onDuty) {
+        engineerSlots.put(userId, new EngineerSlot(userId, capacity, currentLoad, onDuty));
     }
 
     @Override

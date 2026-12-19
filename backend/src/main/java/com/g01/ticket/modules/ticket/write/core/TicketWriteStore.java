@@ -25,6 +25,9 @@ public interface TicketWriteStore {
     /** 调整工程师当前负载（按 sys_user.id 定位 engineer 档案；delta 为 +1/-1，结果不小于 0）。 */
     void adjustEngineerLoad(Long engineerUserId, int delta);
 
+    /** 按 sys_user.id 查工程师在岗/容量快照，用于派单前校验；找不到返回 null。 */
+    EngineerSlot findEngineerSlot(Long engineerUserId);
+
     void insertStatusLog(Long ticketId, TicketStatus from, TicketStatus to,
                          TicketOperation operation, Long operatorId,
                          TicketRole role, String remark);
@@ -41,5 +44,9 @@ public interface TicketWriteStore {
         public DuplicateRequestException(String message) {
             super(message);
         }
+    }
+
+    /** 工程师在岗与负载快照。 */
+    record EngineerSlot(Long engineerId, Integer capacity, Integer currentLoad, Integer onDuty) {
     }
 }

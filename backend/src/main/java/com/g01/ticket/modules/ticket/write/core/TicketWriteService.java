@@ -65,6 +65,12 @@ public class TicketWriteService {
         // 3.5 归属校验（防水平越权）：工程师只能操作派给自己的工单，验收只能由提交人本人完成
         checkOwnership(cmd, current);
 
+        // 3.6 派单/采纳前校验目标工程师：必须存在、在岗、未满载
+        if (cmd.getOperation() == TicketOperation.ADOPT
+                || cmd.getOperation() == TicketOperation.ASSIGN) {
+            checkAssigneeAvailable(cmd.getTargetId());
+        }
+
         Long ticketId;
         int newVersion;
 
@@ -158,6 +164,25 @@ public class TicketWriteService {
             if (!cmd.getOperatorId().equals(current.getReporterId())) {
                 throw new ForbiddenException("只有提交人本人可以验收该工单");
             }
+        }
+    }
+
+    /** 派单校验：目标工程师必须存在、在岗且 current_load < capacity。 */
+    private void checkAssigneeAvailable(Long engineerUserId) {
+        if (engineerUserId == null) {
+            throw new IllegalArgumentException("必须指定工程师");
+        }
+        TicketWriteStore.EngineerSlot slot = store.findEngineerSlot(engineerUserId);
+        if (slot == null) {
+            throw new IllegalArgumentException("目标工程师不存在：" + engineerUserId);
+        }
+        if (slot.onDuty() == null || slot.onDuty() != 1) {
+            throw new IllegalArgumentException("目标工程师当前不在岗，无法派单");
+        }
+        int capacity = slot.capacity() == null ? 0 : slot.capacity();
+        int load = slot.currentLoad() == null ? 0 : slot.currentLoad();
+        if (load >= capacity) {
+            throw new IllegalArgumentException("目标工程师已满载（" + load + "/" + capacity + "），无法派单");
         }
     }
 

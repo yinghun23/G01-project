@@ -106,6 +106,19 @@ public class MyBatisTicketWriteStore implements TicketWriteStore {
     }
 
     @Override
+    public EngineerSlot findEngineerSlot(Long engineerUserId) {
+        if (engineerUserId == null) {
+            return null;
+        }
+        Engineer e = engineerMapper.selectOne(new LambdaQueryWrapper<Engineer>()
+                .eq(Engineer::getUserId, engineerUserId));
+        if (e == null) {
+            return null;
+        }
+        return new EngineerSlot(e.getId(), e.getCapacity(), e.getCurrentLoad(), e.getOnDuty());
+    }
+
+    @Override
     public void insertStatusLog(Long ticketId, TicketStatus from, TicketStatus to,
                                 TicketOperation operation, Long operatorId,
                                 TicketRole role, String remark) {

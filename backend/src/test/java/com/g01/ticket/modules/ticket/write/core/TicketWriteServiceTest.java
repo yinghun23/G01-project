@@ -167,6 +167,29 @@ class TicketWriteServiceTest {
     }
 
     @Test
+    @DisplayName("派单校验：满载/离岗/不存在的工程师不能派单")
+    void assigneeAvailability() {
+        long id = submit();
+        store.putEngineerSlot(7L, 2, 2, 1); // 满载
+        store.putEngineerSlot(8L, 5, 0, 0); // 离岗
+
+        assertThrows(IllegalArgumentException.class, () -> service.execute(
+                cmd(TicketOperation.ASSIGN).ticket(id).operator(2L)
+                        .role(TicketRole.DISPATCHER).target(7L)));
+        assertThrows(IllegalArgumentException.class, () -> service.execute(
+                cmd(TicketOperation.ASSIGN).ticket(id).operator(2L)
+                        .role(TicketRole.DISPATCHER).target(8L)));
+        assertThrows(IllegalArgumentException.class, () -> service.execute(
+                cmd(TicketOperation.ASSIGN).ticket(id).operator(2L)
+                        .role(TicketRole.DISPATCHER).target(99L)));
+
+        // 默认的 5 号工程师在岗且未满载，可以正常派单
+        assertEquals(TicketStatus.ASSIGNED, service.execute(
+                cmd(TicketOperation.ASSIGN).ticket(id).operator(2L)
+                        .role(TicketRole.DISPATCHER).target(5L)).getStatus());
+    }
+
+    @Test
     @DisplayName("状态日志每次流转都写，写内容的操作写处理记录")
     void logsAndRecords() {
         long id = submit();
