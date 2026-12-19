@@ -6,6 +6,7 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS sys_user_audit_log;
 DROP TABLE IF EXISTS ai_suggestion;
 DROP TABLE IF EXISTS ticket_status_log;
 DROP TABLE IF EXISTS ticket_record;
@@ -32,6 +33,20 @@ CREATE TABLE sys_user (
     PRIMARY KEY (id),
     UNIQUE KEY uk_username (username),
     KEY idx_role_status (role_code, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 1.1 用户注册审核留痕
+CREATE TABLE sys_user_audit_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL,
+    username VARCHAR(50) NOT NULL,
+    operator_id BIGINT UNSIGNED NOT NULL,
+    operator_name VARCHAR(50) NOT NULL,
+    action VARCHAR(20) NOT NULL,
+    reason VARCHAR(255) NULL,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 2. 工单分类（主数据）

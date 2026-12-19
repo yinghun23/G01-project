@@ -31,6 +31,10 @@ public class RegisterDTO {
     @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
     private String phone;
 
+    @Schema(description = "注册角色：REPORTER 提交人（直接启用）/ ENGINEER 工程师（待调度员审核）", example = "ENGINEER")
+    @Pattern(regexp = "REPORTER|ENGINEER", message = "注册角色只能是 REPORTER 或 ENGINEER")
+    private String roleCode;
+
     @Schema(description = "部门/院系", example = "计算机学院")
     @Size(max = 50, message = "部门不能超过 50 个字符")
     private String dept;

@@ -33,7 +33,7 @@ public class SysUser {
 
     private String dept;
 
-    /** 1 启用，0 禁用 */
+    /** 1 启用，0 禁用，2 待审核（工程师注册后需调度员审核） */
     private Integer status;
 
     @TableField(fill = FieldFill.INSERT)

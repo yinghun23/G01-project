@@ -26,4 +26,10 @@ public class UserInfoVO {
 
     @Schema(description = "部门")
     private String dept;
+
+    @Schema(description = "账号状态：1 启用，0 禁用，2 待审核")
+    private Integer status;
+
+    @Schema(description = "账号状态名称")
+    private String statusLabel;
 }

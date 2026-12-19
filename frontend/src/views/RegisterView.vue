@@ -16,6 +16,7 @@ const form = reactive({
   realName: '',
   phone: '',
   dept: '',
+  roleCode: 'REPORTER',
 })
 
 function validatePhone(rule, value, callback) {
@@ -69,8 +70,13 @@ async function handleRegister() {
       realName: form.realName.trim(),
       phone: form.phone.trim() || undefined,
       dept: form.dept.trim() || undefined,
+      roleCode: form.roleCode,
     })
-    ElMessage.success('注册成功，请登录（新账号默认角色为提交人）')
+    if (form.roleCode === 'ENGINEER') {
+      ElMessage.success('注册成功：工程师账号已进入待审核，请等待调度员审核通过后登录')
+    } else {
+      ElMessage.success('注册成功，请登录')
+    }
     router.push({ path: '/login', query: { username: form.username.trim() } })
   } catch (e) {
     /* 已由拦截器提示 */
@@ -103,7 +109,7 @@ async function handleRegister() {
           </div>
           <div>
             <h1>注册账号</h1>
-            <span class="box-sub">REGISTER · 新注册账号默认角色为「提交人」</span>
+            <span class="box-sub">REGISTER · 可选「提交人」或「工程师」（工程师需调度员审核）</span>
           </div>
         </div>
 
@@ -141,6 +147,17 @@ async function handleRegister() {
           <el-form-item label="部门 / 院系（选填）" prop="dept">
             <el-input v-model="form.dept" placeholder="例如：计算机学院" clearable />
           </el-form-item>
+
+          <el-form-item label="注册角色" prop="roleCode">
+            <el-radio-group v-model="form.roleCode">
+              <el-radio-button value="REPORTER">提交人</el-radio-button>
+              <el-radio-button value="ENGINEER">工程师</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+
+          <el-alert v-if="form.roleCode === 'ENGINEER'" type="warning" :closable="false" show-icon
+                    title="工程师账号需审核"
+                    description="注册后账号状态为「待审核」，将出现在调度员的账号审核列表；审核通过前无法登录。" />
 
           <el-button type="primary" class="submit-btn" :loading="loading" @click="handleRegister">
             注 册

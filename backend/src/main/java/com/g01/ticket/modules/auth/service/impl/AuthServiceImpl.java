@@ -50,11 +50,17 @@ public class AuthServiceImpl implements AuthService {
         user.setRealName(dto.getRealName());
         user.setPhone(dto.getPhone());
         user.setDept(dto.getDept());
-        user.setRoleCode(RoleCode.REPORTER.name());
-        user.setStatus(1);
+        String roleCode = dto.getRoleCode() == null || dto.getRoleCode().isBlank()
+                ? RoleCode.REPORTER.name() : dto.getRoleCode();
+        // 工程师注册需调度员审核，status=2 待审核；提交人注册直接启用；调度员不允许自助注册
+        if (RoleCode.DISPATCHER.name().equals(roleCode)) {
+            throw new BizException(ResultCode.PARAM_ERROR, "不允许自助注册调度员账号");
+        }
+        user.setRoleCode(roleCode);
+        user.setStatus(RoleCode.ENGINEER.name().equals(roleCode) ? 2 : 1);
         userMapper.insert(user);
 
-        log.info("用户注册成功 username={}", dto.getUsername());
+        log.info("用户注册成功 username={} role={} status={}", dto.getUsername(), roleCode, user.getStatus());
     }
 
     @Override
@@ -65,8 +71,11 @@ public class AuthServiceImpl implements AuthService {
             // 统一提示，避免暴露"用户名是否存在"
             throw new BizException(ResultCode.UNAUTHORIZED, "用户名或密码错误");
         }
+        if (user.getStatus() != null && user.getStatus() == 2) {
+            throw new BizException(ResultCode.FORBIDDEN, "账号待审核，请等待调度员审核通过后再登录");
+        }
         if (user.getStatus() != null && user.getStatus() == 0) {
-            throw new BizException(ResultCode.FORBIDDEN, "账号已被禁用，请联系管理员");
+            throw new BizException(ResultCode.FORBIDDEN, "账号已被禁用或审核未通过，请联系管理员");
         }
 
         RoleCode role = RoleCode.of(user.getRoleCode());
@@ -119,6 +128,18 @@ public class AuthServiceImpl implements AuthService {
                 .role(role == null ? null : role.name())
                 .roleLabel(role == null ? null : role.getLabel())
                 .dept(user.getDept())
+                .status(user.getStatus())
+                .statusLabel(statusLabel(user.getStatus()))
                 .build();
+    }
+
+    /** 1 启用 / 0 禁用 / 2 待审核 */
+    private String statusLabel(Integer status) {
+        if (status == null) return null;
+        return switch (status) {
+            case 1 -> "已启用";
+            case 2 -> "待审核";
+            default -> "已禁用";
+        };
     }
 }

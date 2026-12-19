@@ -12,6 +12,7 @@ import {
   Setting,
   SwitchButton,
   Tickets,
+  User,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { ROLE_HOME, ROLE_LABEL } from '@/constants/dict'
@@ -33,6 +34,7 @@ const MENUS = {
     { path: '/dispatcher/tickets', title: '工单调度', icon: Tickets },
     { path: '/dispatcher/stats', title: '统计看板', icon: DataAnalysis },
     { path: '/dispatcher/master', title: '主数据', icon: Setting },
+    { path: '/dispatcher/audit', title: '账号审核', icon: User },
   ],
   ENGINEER: [
     { path: '/engineer/tickets', title: '我的任务', icon: List },

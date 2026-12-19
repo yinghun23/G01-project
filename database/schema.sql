@@ -14,6 +14,7 @@ USE `g01_ticket`;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `sys_user_audit_log`;
 DROP TABLE IF EXISTS `engineer_assessment_log`;
 DROP TABLE IF EXISTS `ai_suggestion`;
 DROP TABLE IF EXISTS `ticket_status_log`;
@@ -36,7 +37,7 @@ CREATE TABLE `sys_user` (
     `phone`       varchar(20)              DEFAULT NULL COMMENT '手机号（模拟数据）',
     `role_code`   varchar(20)     NOT NULL COMMENT 'REPORTER / ENGINEER / DISPATCHER',
     `dept`        varchar(50)              DEFAULT NULL COMMENT '部门或院系',
-    `status`      tinyint         NOT NULL DEFAULT 1 COMMENT '1 启用，0 禁用',
+    `status`      tinyint         NOT NULL DEFAULT 1 COMMENT '1 启用，0 禁用，2 待审核',
     `create_time` datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `update_time` datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -45,6 +46,24 @@ CREATE TABLE `sys_user` (
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci COMMENT ='用户表';
+
+-- ---------------------------------------------------------------------
+-- 1.1 用户注册审核留痕（工程师注册后由调度员审核）
+-- ---------------------------------------------------------------------
+CREATE TABLE `sys_user_audit_log` (
+    `id`            bigint unsigned NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `user_id`       bigint unsigned NOT NULL COMMENT '被审核用户 sys_user.id',
+    `username`      varchar(50)     NOT NULL COMMENT '被审核用户名',
+    `operator_id`   bigint unsigned NOT NULL COMMENT '审核人 sys_user.id',
+    `operator_name` varchar(50)     NOT NULL COMMENT '审核人姓名',
+    `action`        varchar(20)     NOT NULL COMMENT 'APPROVE 通过 / REJECT 拒绝',
+    `reason`        varchar(255)              DEFAULT NULL COMMENT '拒绝原因或备注',
+    `create_time`   datetime        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_user_id` (`user_id`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4
+  COLLATE = utf8mb4_0900_ai_ci COMMENT ='用户注册审核留痕';
 
 -- ---------------------------------------------------------------------
 -- 2. 工单分类（主数据）

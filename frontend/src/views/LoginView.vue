@@ -12,6 +12,7 @@ const auth = useAuthStore()
 
 const formRef = ref()
 const loading = ref(false)
+const pendingTip = ref(false)
 const form = reactive({
   username: typeof route.query.username === 'string' ? route.query.username : '',
   password: '',
@@ -64,7 +65,8 @@ async function handleLogin() {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
     router.replace(resolveAfterLogin(redirect))
   } catch (e) {
-    /* 错误信息已由请求拦截器提示 */
+    pendingTip.value = String(e?.message || '').includes('待审核')
+    /* 其他错误信息已由请求拦截器提示 */
   } finally {
     loading.value = false
   }
@@ -133,6 +135,11 @@ async function handleLogin() {
               <span class="box-sub">ACCOUNT LOGIN</span>
             </div>
           </div>
+
+          <el-alert v-if="pendingTip" type="warning" :closable="false" show-icon
+                    title="账号待审核"
+                    description="工程师注册账号需由调度员在「账号审核」中通过后才可登录，请稍后再试。"
+                    style="margin-bottom: 16px" />
 
           <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="handleLogin">
             <el-form-item prop="username">

@@ -49,3 +49,10 @@
 并写入 `ticket_status_log`（含操作码与原因）与 `ticket_record`（`action=RECALL`，前端显示「回收订单」）。
 回收后工单重新进入待派单池，可再次人工派单；与「强制关闭」（终态 CLOSED）区分。
 接口：`POST /api/tickets/{id}/recall`。
+
+## 工程师注册审核（本次新增）
+
+- 注册页可选「提交人」（直接启用）或「工程师」；工程师注册后 `sys_user.status=2` 待审核，登录返回 403「账号待审核」，登录页显示「账号待审核」提示。
+- 调度员左侧「账号审核」页：待审核列表状态显示「待审核」标签，可「通过」（可选填班组/技能/初始能力等级，通过后自动建立工程师档案进入 AI 候选池）或「拒绝」（账号禁用，可填原因）；「审核记录」tab 查看 `sys_user_audit_log` 留痕。
+- 接口（仅调度员）：`GET /api/users/pending`、`POST /api/users/{id}/approve`、`POST /api/users/{id}/reject`、`GET /api/users/audit-logs`。
+- 演示账号：`eng_audit01`（已通过）、`eng_audit02`（已拒绝）、`eng_audit03`（保留待审核，用于界面演示），密码均为 `Test@1234`。
