@@ -8,10 +8,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.stream.Collectors;
 
@@ -62,6 +64,22 @@ public class GlobalExceptionHandler {
         log.warn("请求格式错误: {}", e.getMessage());
         return ResponseEntity.badRequest()
                 .body(Result.fail(ResultCode.PARAM_ERROR, "请求参数格式不正确"));
+    }
+
+    /** 路径/查询参数类型不匹配（如把 id 写成非数字）属于客户端错误，返回 400 而不是 500。 */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Result<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        String message = "参数 " + e.getName() + " 类型不正确";
+        log.warn("参数类型错误: {}", message);
+        return ResponseEntity.badRequest().body(Result.fail(ResultCode.PARAM_ERROR, message));
+    }
+
+    /** 请求方法不对（如对登录接口发 GET）按客户端错误返回 400，避免落到系统异常 500。 */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Result<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
+        log.warn("请求方法不支持: {}", e.getMethod());
+        return ResponseEntity.badRequest()
+                .body(Result.fail(ResultCode.PARAM_ERROR, "接口不支持该请求方法：" + e.getMethod()));
     }
 
     @ExceptionHandler(Exception.class)
