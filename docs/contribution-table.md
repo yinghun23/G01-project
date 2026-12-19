@@ -1,29 +1,29 @@
 # 组件与任务分工表
 
-> 提交前用 `git shortlog -sne --all` 的真实数字替换"提交数"一列。
+> 提交数按 `git shortlog -sne --all` 统计（合并提交也计入作者），统计时间 2026-12-19。
 > 截止日期：提交冻结（打 tag）前。
 
 ## 角色分工
 
 | 成员 | 角色 | 负责模块 | 主要类 / 文件 | 接口数 | 提交数 |
 |---|---|---|---|---|---|
-| A（组长，yinghun / yinghun23） | 认证与权限 + 主数据 + 基础设施 | `common`、`config`、`security`、`modules/auth`、`modules/master`、`modules/system`、`database/schema.sql`、`docs` | `JwtUtil`、`JwtInterceptor`、`UserContext`、`RequireRole`、`DataOwnerChecker`、`AuthServiceImpl`、`CategoryServiceImpl`、`EngineerServiceImpl`、`GlobalExceptionHandler`、`Result` | 14 | 待填 |
-| B（Duke721） | 工单主流程 | `modules/ticket`（状态机、写接口） | `TicketStatus`、`TicketOperation`、`TicketStateMachine`、`TicketServiceImpl`、`TicketController` | 9 | 待填 |
-| C（待补） | 分派建议 + 查询统计 + 数据 | `modules/ai`、`modules/stats`、`modules/ticket/query`、`resources/mapper` | `DispatchAdvisor`、`RuleDispatchAdvisor`、`TicketQueryController`、`StatsMapper.xml` | 10 | 待填 |
+| 熊浩珺（A，组长，yinghun / yinghun23） | 认证与权限 + 主数据 + 基础设施 | `common`、`config`、`security`、`modules/auth`、`modules/master`、`modules/system`、`database`、`docs` | `JwtUtil`、`JwtInterceptor`、`UserContext`、`RequireRole`、`AuthServiceImpl`、`CategoryServiceImpl`、`EngineerServiceImpl`、`EngineerAssessmentServiceImpl`、`HealthController`、`GlobalExceptionHandler`、`Result` | 17 | 19 |
+| 袁烽（B，Duke721） | 工单主流程 | `modules/ticket/write`（状态机、写接口、持久化） | `TicketStatus`、`TicketOperation`、`TicketStateMachine`、`TicketWriteService`、`TicketWriteFacadeImpl`、`TicketWriteController`、`TicketWriteStore`、`MyBatisTicketWriteStore` | 12 | 4 |
+| 唐睿（C，wohuiainikilo） | 分派建议 + 查询统计 + 数据 | `modules/ai`、`modules/stats`、`modules/ticket/query`、`resources/mapper` | `RuleDispatchAdvisor`、`CandidateScorer`、`SuggestionServiceImpl`、`SuggestionController`、`TicketQueryController`、`TicketQueryServiceImpl`、`StatsController`、`StatsServiceImpl`、`StatsMapper.xml` | 10 | 8 |
 
 ## 共同事项
 
 | 事项 | 负责人 | 说明 |
 |---|---|---|
-| Git 仓库与协作者 | A | 仓库 `yinghun23/G01-project`，B、C 已加 Write |
-| 分支管理 | A | `feature/auth` / `feature/ticket` / `feature/ai-stats`，合并由 A 执行 |
-| 云数据库 | C | 实例已建好，A 已验收连接；连接信息见群，**不写入仓库** |
-| Knife4j / 接口文档 | A | `docs/api-doc/` |
-| 测试集合 | A | `docs/api-test/` |
-| 需求与数据库文档 | A | `docs/requirements.md`、`docs/database-design.md` |
-| 贡献表与本说明 | A | 本文件 |
+| Git 仓库与协作者 | 熊浩珺 | 仓库 `yinghun23/G01-project`，袁烽、唐睿已加 Write |
+| 分支管理 | 熊浩珺 | `feature/auth` / `feature/ticket` / `feature/ai-stats`，合并由熊浩珺执行 |
+| 云数据库 | 唐睿 | 实例已建好，熊浩珺已验收连接；连接信息见群，**不写入仓库** |
+| Knife4j / 接口文档 | 熊浩珺 | `docs/api-doc/`（`openapi-full.json`） |
+| 测试集合 | 熊浩珺 | `docs/api-test/` |
+| 需求与数据库文档 | 熊浩珺 | `docs/requirements.md`、`docs/database-design.md` |
+| 贡献表与本说明 | 熊浩珺 | 本文件 |
 | AI 使用说明 | 全体 | `docs/ai-usage-statement.md` |
-| 打 tag | A | `v1.0-submit`，冻结后不再改 main |
+| 打 tag | 熊浩珺 | `v1.0-submit`，冻结后不再改 main |
 
 ## 提交记录（截至填写时）
 
@@ -34,8 +34,24 @@
 | `2495f62` | Duke721 | Add files via upload（B 的状态机文件，**已在 main 撤销**） |
 | `947d191` | yinghun | docs: 状态机对齐 5 状态，补充测试集合、接口文档与分工文档 |
 | `49c38fc` | yinghun | revert: 移除位置错误的状态机文件，由 B 在 feature/ticket 重新提交 |
+| `b40e831` | yinghun | merge: C 查询统计与建议引擎（feature/ai-stats） |
+| `30a201a` | yinghun | merge: B 工单写流程（feature/ticket） |
+| `8a80d20` | yinghun | fix(ticket): 写流程补充数据归属校验，防止越权操作他人单据 |
+| `d48b7fe` | yinghun | feat: 补全前端静态页面与 docker compose 三服务；提交工单返回工单 id |
+| `b5370ba` | yinghun | feat(backend): 整合回收订单 RECALL、工程师能力评估等后端改动 |
+| `05f9b6f` | yinghun | fix(ticket): 修复提交幂等、工程师负载不更新、T1/T8/T10 处理记录缺行 |
+| `eab5a19` | yinghun | docs(api): 导出全量 OpenAPI（35 条路径） |
+| `256ed17` | yinghun | fix(ticket): 派单/采纳前校验目标工程师存在、在岗且未满载 |
 
-> 说明：B 的状态机初版误放在 `backend/工单状态机/`、包名 `modules.ticket`，不在源码目录内、不参与编译，已在 main 上 revert。B 需在 `feature/ticket` 分支按 `backend/src/main/java/com/g01/ticket/modules/ticket/` 和正确包名重新提交。
+> 说明：袁烽（B）的状态机初版误放在 `backend/工单状态机/`、包名 `modules.ticket`，不在源码目录内、不参与编译，已在 main 上 revert；后续在 `feature/ticket` 分支按正确包名重新提交并已合并。
+
+## 提交数统计（2026-12-19）
+
+| 成员 | Git 作者 | 提交数 |
+|---|---|---|
+| 熊浩珺 | `yinghun`（18）+ `yinghun23`（1） | 19 |
+| 袁烽 | `Duke721` | 4 |
+| 唐睿 | `wohuiainikilo` | 8 |
 
 ## 统计口径
 
