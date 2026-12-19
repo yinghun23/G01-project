@@ -250,3 +250,19 @@ VALUES
     (13, 13, 5, 2, '0.842', '分类：桌椅家具（命中关键词：桌椅、松动、破损、抽屉）；工程师：王工（技能匹配 DESK，当前负载 2/2，平均评分 4.60）；建议优先分派。', 1, NULL, '2026-12-18 08:32:00'),
     (14, 14, 8, 7, '0.497', '【低置信】分类：保洁卫生（命中关键词：卫生间）；工程师：周工（技能匹配 CLEAN，当前负载 0/5，平均评分 4.30）；置信度较低，建议人工复核。', 0, NULL, '2026-12-17 16:02:00'),
     (15, 15, NULL, NULL, '0.000', '建议引擎降级：IllegalStateException，请调度员人工派单', 0, NULL, '2026-12-18 09:02:00');
+
+-- ---------------------------------------------------------------------
+-- 8. 工程师能力评估留痕：10 条（每位工程师一条评估记录）
+-- ---------------------------------------------------------------------
+INSERT INTO `engineer_assessment_log` (`id`, `engineer_id`, `operator_id`, `operator_name`, `skill_level_before`, `skill_level_after`, `assessment_score_before`, `assessment_score_after`, `experience_years_before`, `experience_years_after`, `skills_before`, `skills_after`, `evaluation`, `change_summary`, `create_time`)
+VALUES
+    (1, 1, 1, '李调度', 'SENIOR', 'EXPERT', 4.70, 4.90, 12, 12, 'AC,ELEC', 'AC,ELEC', '制冷组资深骨干，评估优秀', '能力等级 SENIOR → EXPERT；评估分 4.70 → 4.90', '2026-12-10 09:00:00'),
+    (2, 2, 1, '李调度', 'MIDDLE', 'SENIOR', 4.30, 4.50, 8, 8, 'ELEC,AC,DESK', 'ELEC,AC,DESK', '多面手，响应快', '能力等级 MIDDLE → SENIOR；评估分 4.30 → 4.50', '2026-12-10 09:05:00'),
+    (3, 3, 1, '李调度', 'MIDDLE', 'SENIOR', 4.50, 4.70, 6, 6, 'NET,PROJ', 'NET,PROJ', '网络与投影主力', '能力等级 MIDDLE → SENIOR；评估分 4.50 → 4.70', '2026-12-10 09:10:00'),
+    (4, 4, 1, '李调度', 'MIDDLE', 'SENIOR', 4.00, 4.20, 10, 10, 'LOCK,DESK,CLEAN', 'LOCK,DESK,CLEAN', '综合组老员工，经验丰富', '能力等级 MIDDLE → SENIOR；评估分 4.00 → 4.20', '2026-12-10 09:15:00'),
+    (5, 5, 1, '李调度', 'JUNIOR', 'MIDDLE', 4.10, 4.30, 7, 7, 'NET,PROJ', 'NET,PROJ', '网络组骨干，复杂项目需协同', '能力等级 JUNIOR → MIDDLE；评估分 4.10 → 4.30', '2026-12-10 09:20:00'),
+    (6, 6, 1, '李调度', 'JUNIOR', 'MIDDLE', 3.90, 4.10, 5, 5, 'AC,ELEC', 'AC,ELEC', '制冷组熟练工程师', '能力等级 JUNIOR → MIDDLE；评估分 3.90 → 4.10', '2026-12-10 09:25:00'),
+    (7, 7, 1, '李调度', 'JUNIOR', 'MIDDLE', 3.70, 3.90, 4, 4, 'LOCK,DESK,CLEAN', 'LOCK,DESK,CLEAN', '综合组中坚，覆盖全面', '能力等级 JUNIOR → MIDDLE；评估分 3.70 → 3.90', '2026-12-10 09:30:00'),
+    (8, 8, 1, '李调度', 'MIDDLE', 'SENIOR', 4.20, 4.40, 9, 9, 'ELEV,FIRE', 'ELEV,FIRE', '电梯与消防专项负责人', '能力等级 MIDDLE → SENIOR；评估分 4.20 → 4.40', '2026-12-10 09:35:00'),
+    (9, 9, 1, '李调度', 'JUNIOR', 'JUNIOR', 3.40, 3.60, 3, 3, 'AC,ELEC,OTHER', 'AC,ELEC,OTHER', '制冷组新人，建议与资深工程师搭配', '评估分 3.40 → 3.60', '2026-12-10 09:40:00'),
+    (10, 10, 1, '李调度', 'JUNIOR', 'JUNIOR', 3.20, 3.40, 2, 2, 'NET,DESK,OTHER', 'NET,DESK,OTHER', '网络组新人，暂不独立承接复杂网络单', '评估分 3.20 → 3.40', '2026-12-10 09:45:00');

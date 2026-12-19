@@ -1,8 +1,11 @@
 package com.g01.ticket.modules.ticket.write.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.g01.ticket.common.exception.BizException;
 import com.g01.ticket.common.result.ResultCode;
+import com.g01.ticket.modules.master.entity.Engineer;
+import com.g01.ticket.modules.master.mapper.EngineerMapper;
 import com.g01.ticket.modules.ticket.entity.Ticket;
 import com.g01.ticket.modules.ticket.write.core.TicketOperation;
 import com.g01.ticket.modules.ticket.write.core.TicketRole;
@@ -28,6 +31,7 @@ public class MyBatisTicketWriteStore implements TicketWriteStore {
 
     private final TicketWriteMapper ticketMapper;
     private final TicketLogMapper logMapper;
+    private final EngineerMapper engineerMapper;
 
     @Override
     public TicketRow findById(Long ticketId) {
@@ -89,6 +93,16 @@ public class MyBatisTicketWriteStore implements TicketWriteStore {
     @Override
     public int clearAssignment(Long id, int expectedVersion) {
         return ticketMapper.clearAssignment(id, expectedVersion);
+    }
+
+    @Override
+    public void adjustEngineerLoad(Long engineerUserId, int delta) {
+        if (engineerUserId == null) {
+            return;
+        }
+        engineerMapper.update(null, new LambdaUpdateWrapper<Engineer>()
+                .eq(Engineer::getUserId, engineerUserId)
+                .setSql("current_load = GREATEST(current_load + (" + delta + "), 0)"));
     }
 
     @Override

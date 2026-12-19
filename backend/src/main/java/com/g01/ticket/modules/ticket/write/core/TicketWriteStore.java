@@ -22,6 +22,9 @@ public interface TicketWriteStore {
     /** 回收订单：清空处理人及派单/接单/完成时间（CAS 之后同事务调用，version 传新值）。 */
     int clearAssignment(Long id, int expectedVersion);
 
+    /** 调整工程师当前负载（按 sys_user.id 定位 engineer 档案；delta 为 +1/-1，结果不小于 0）。 */
+    void adjustEngineerLoad(Long engineerUserId, int delta);
+
     void insertStatusLog(Long ticketId, TicketStatus from, TicketStatus to,
                          TicketOperation operation, Long operatorId,
                          TicketRole role, String remark);

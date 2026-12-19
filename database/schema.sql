@@ -14,6 +14,7 @@ USE `g01_ticket`;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS `engineer_assessment_log`;
 DROP TABLE IF EXISTS `ai_suggestion`;
 DROP TABLE IF EXISTS `ticket_status_log`;
 DROP TABLE IF EXISTS `ticket_record`;

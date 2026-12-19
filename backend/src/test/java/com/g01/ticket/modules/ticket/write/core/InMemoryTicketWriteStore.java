@@ -15,6 +15,7 @@ public class InMemoryTicketWriteStore implements TicketWriteStore {
     private final AtomicLong seq = new AtomicLong(0);
     private final List<String> statusLogs = Collections.synchronizedList(new ArrayList<>());
     private final List<String> records = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> loadAdjustments = Collections.synchronizedList(new ArrayList<>());
 
     /** 模拟「读出旧版本后另一事务抢先更新」的时序。 */
     private Long nextBumpId;
@@ -78,6 +79,11 @@ public class InMemoryTicketWriteStore implements TicketWriteStore {
     }
 
     @Override
+    public void adjustEngineerLoad(Long engineerUserId, int delta) {
+        loadAdjustments.add(engineerUserId + ":" + delta);
+    }
+
+    @Override
     public void insertStatusLog(Long ticketId, TicketStatus from, TicketStatus to,
                                 TicketOperation operation, Long operatorId,
                                 TicketRole role, String remark) {
@@ -105,6 +111,10 @@ public class InMemoryTicketWriteStore implements TicketWriteStore {
 
     public List<String> getRecords() {
         return records;
+    }
+
+    public List<String> getLoadAdjustments() {
+        return loadAdjustments;
     }
 
     public void scheduleBump(Long ticketId) {

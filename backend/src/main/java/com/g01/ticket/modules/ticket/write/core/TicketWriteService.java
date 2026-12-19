@@ -108,6 +108,9 @@ public class TicketWriteService {
             store.clearAssignment(ticketId, newVersion);
         }
 
+        // 4.6 工程师负载：派单/采纳 +1；回收、验收关闭、强制关闭 -1（与状态更新同一事务）
+        adjustEngineerLoad(cmd, current);
+
         // 5. 状态日志：每次流转都写（含自环）；操作类型写进 remark
         String remark = cmd.getReason() != null
                 ? cmd.getOperation().getCode() + "：" + cmd.getReason()
@@ -121,8 +124,7 @@ public class TicketWriteService {
 
         // 处理记录：只有写内容的操作写 ticket_record（action 字段）
         if (needRecord(cmd.getOperation())) {
-            String content = cmd.getContent() != null ? cmd.getContent() : cmd.getReason();
-            store.insertRecord(ticketId, cmd.getOperation(), cmd.getOperatorId(), content);
+            store.insertRecord(ticketId, cmd.getOperation(), cmd.getOperatorId(), recordContent(cmd));
         }
 
         return TicketWriteResult.ok(ticketId, to, newVersion);
@@ -219,11 +221,61 @@ public class TicketWriteService {
     }
 
     private static boolean needRecord(TicketOperation operation) {
-        return operation == TicketOperation.SUBMIT_RESULT
+        return operation == TicketOperation.SUBMIT
+                || operation == TicketOperation.ADOPT
+                || operation == TicketOperation.REJECT
+                || operation == TicketOperation.ASSIGN
+                || operation == TicketOperation.SUBMIT_RESULT
                 || operation == TicketOperation.APPEND_RECORD
                 || operation == TicketOperation.ACCEPTANCE_REJECT
-                || operation == TicketOperation.REJECT
+                || operation == TicketOperation.ACCEPTANCE_PASS
+                || operation == TicketOperation.FORCE_CLOSE
                 || operation == TicketOperation.RECALL;
+    }
+
+    /** 处理记录文字：优先用提交的 content / reason，没有则按操作生成默认文案。 */
+    private static String recordContent(TicketCommand cmd) {
+        if (cmd.getContent() != null) {
+            return cmd.getContent();
+        }
+        if (cmd.getReason() != null) {
+            return cmd.getReason();
+        }
+        switch (cmd.getOperation()) {
+            case SUBMIT:
+                return "提交工单：" + (cmd.getTitle() == null ? "" : cmd.getTitle());
+            case ADOPT:
+                return "采纳 AI 建议并派单";
+            case ASSIGN:
+                return "人工派单";
+            case ACCEPTANCE_PASS:
+                return "验收通过，工单关闭";
+            case FORCE_CLOSE:
+                return "调度员强制关闭";
+            default:
+                return cmd.getOperation().getCode();
+        }
+    }
+
+    /** 工程师负载随派单/回收/关闭变化；工单未派处理人时跳过。 */
+    private void adjustEngineerLoad(TicketCommand cmd, TicketRow current) {
+        switch (cmd.getOperation()) {
+            case ADOPT:
+            case ASSIGN:
+                if (cmd.getTargetId() != null) {
+                    store.adjustEngineerLoad(cmd.getTargetId(), 1);
+                }
+                break;
+            case RECALL:
+            case ACCEPTANCE_PASS:
+            case FORCE_CLOSE:
+                if (current != null && current.getAssigneeId() != null) {
+                    store.adjustEngineerLoad(current.getAssigneeId(), -1);
+                }
+                break;
+            default:
+                break;
+        }
     }
 
     /** 读接口：当前状态下当前角色可执行的按钮。 */

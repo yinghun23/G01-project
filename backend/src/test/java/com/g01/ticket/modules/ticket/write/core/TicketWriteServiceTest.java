@@ -178,7 +178,24 @@ class TicketWriteServiceTest {
                 .role(TicketRole.ENGINEER).content("已修复"));
 
         assertTrue(store.getStatusLogs().size() >= 5);
-        assertEquals(1, store.getRecords().size());
-        assertTrue(store.getRecords().get(0).contains("SUBMIT_RESULT"));
+        // 提交(T1)、派单(T5)、提交结果(T7) 都要写处理记录
+        assertEquals(3, store.getRecords().size());
+        assertTrue(store.getRecords().stream().anyMatch(r -> r.contains("SUBMIT_RESULT")));
+        assertTrue(store.getRecords().stream().anyMatch(r -> r.contains("|SUBMIT|")));
+        assertTrue(store.getRecords().stream().anyMatch(r -> r.contains("|ASSIGN|")));
+    }
+
+    @Test
+    @DisplayName("工程师负载：派单 +1，验收关闭 -1")
+    void engineerLoad() {
+        long id = submit();
+        service.execute(cmd(TicketOperation.AI_SUGGEST).ticket(id));
+        service.execute(cmd(TicketOperation.ASSIGN).ticket(id).operator(2L)
+                .role(TicketRole.DISPATCHER).target(5L));
+        service.execute(cmd(TicketOperation.ACCEPT).ticket(id).operator(5L).role(TicketRole.ENGINEER));
+        service.execute(cmd(TicketOperation.ACCEPTANCE_PASS).ticket(id).operator(1L)
+                .role(TicketRole.REPORTER));
+
+        assertEquals(java.util.List.of("5:1", "5:-1"), store.getLoadAdjustments());
     }
 }

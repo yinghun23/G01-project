@@ -38,6 +38,10 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
     public TicketWriteResult submitAndSuggest(TicketCommand cmd, Long operatorId) {
         cmd.op(TicketOperation.SUBMIT).role(TicketRole.REPORTER).operator(operatorId);
         TicketWriteResult submitted = translate(() -> writeService.execute(cmd));
+        // 相同 requestId 重复提交：回放首次结果，不再重复生成建议/推进状态
+        if (submitted.isReplayed()) {
+            return submitted;
+        }
 
         // 调 C 的建议引擎生成建议（C 在同一事务内 insert ai_suggestion）
         Ticket ticket = new Ticket();
