@@ -47,11 +47,6 @@ g01:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
   upload:
     dir: ${UPLOAD_DIR:./uploads}
-  auto-dispatch:
-    # 已派单但超过该分钟数仍未接单，自动改派给技能匹配且负载未满的其他工程师
-    accept-timeout-minutes: ${AUTO_DISPATCH_TIMEOUT_MINUTES:10}
-    scan-interval-ms: ${AUTO_DISPATCH_SCAN_INTERVAL_MS:30000}
-    initial-delay-ms: ${AUTO_DISPATCH_INITIAL_DELAY_MS:30000}
 
 springdoc:
   api-docs:

@@ -30,12 +30,6 @@ public interface TicketWriteFacade {
     /** 调度员编辑工单基础信息（标题/描述/地点/分类/优先级），写操作记录，不改变状态。 */
     void editBasicInfo(Long ticketId, EditTicketDTO dto, Long operatorId);
 
-    /**
-     * 接单超时自动改派：回收当前派单后立即派给新的工程师，两次流转在同一事务中完成。
-     * 仅由后台定时任务调用，operatorId 为系统选用的启用状态调度员账号。
-     */
-    TicketWriteResult autoReassign(Long ticketId, Long engineerId, Long operatorId);
-
     /** 当前状态/角色下可执行的按钮。 */
     List<TicketOperation> availableOperations(Long ticketId, TicketRole role);
 }

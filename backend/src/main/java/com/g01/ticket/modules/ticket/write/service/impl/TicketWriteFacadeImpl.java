@@ -127,29 +127,6 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public TicketWriteResult autoReassign(Long ticketId, Long engineerId, Long operatorId) {
-        TicketCommand recall = new TicketCommand()
-                .op(TicketOperation.RECALL)
-                .ticket(ticketId)
-                .req("auto-recall:" + ticketId + ":" + System.nanoTime())
-                .role(TicketRole.DISPATCHER)
-                .operator(operatorId)
-                .reason("接单超时，系统自动改派");
-        write(recall, RoleCode.DISPATCHER, operatorId);
-
-        TicketCommand assign = new TicketCommand()
-                .op(TicketOperation.ASSIGN)
-                .ticket(ticketId)
-                .req("auto-assign:" + ticketId + ":" + System.nanoTime())
-                .role(TicketRole.DISPATCHER)
-                .operator(operatorId)
-                .target(engineerId)
-                .reason("接单超时，系统自动改派");
-        return write(assign, RoleCode.DISPATCHER, operatorId);
-    }
-
-    @Override
     public List<TicketOperation> availableOperations(Long ticketId, TicketRole role) {
         return writeService.availableOperations(ticketId, role);
     }
