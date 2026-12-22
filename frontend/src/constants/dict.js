@@ -68,4 +68,5 @@ export const ACTION_LABEL = {
   CLOSE: '关闭工单',
   FORCE_CLOSE: '强制关闭',
   RECALL: '回收订单',
+  EDIT_TICKET: '修改工单信息',
 }

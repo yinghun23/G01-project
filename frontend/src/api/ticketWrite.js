@@ -65,3 +65,6 @@ export const recallTicket = (id, reason, requestId) =>
 // 强制关闭（DISPATCHER，任意非终态 → CLOSED，reason 必填）
 export const forceClose = (id, reason, requestId) =>
   request.post(`/tickets/${id}/close`, { requestId, reason })
+
+// 调度员编辑工单基础信息：title / description / location / categoryId / priority / version
+export const updateTicketInfo = (id, data) => request.put(`/tickets/${id}`, data)

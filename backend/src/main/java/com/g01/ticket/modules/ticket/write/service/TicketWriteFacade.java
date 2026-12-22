@@ -4,6 +4,7 @@ import com.g01.ticket.modules.ticket.write.core.TicketCommand;
 import com.g01.ticket.modules.ticket.write.core.TicketOperation;
 import com.g01.ticket.modules.ticket.write.core.TicketRole;
 import com.g01.ticket.modules.ticket.write.core.TicketWriteResult;
+import com.g01.ticket.modules.ticket.write.dto.EditTicketDTO;
 import com.g01.ticket.security.RoleCode;
 
 import java.util.List;
@@ -25,6 +26,9 @@ public interface TicketWriteFacade {
 
     /** 验收通过 + 提交人评分（可选），评分写回工程师档案历史平均分，同一事务。 */
     TicketWriteResult verify(Long ticketId, String requestId, Integer score, RoleCode role, Long operatorId);
+
+    /** 调度员编辑工单基础信息（标题/描述/地点/分类/优先级），写操作记录，不改变状态。 */
+    void editBasicInfo(Long ticketId, EditTicketDTO dto, Long operatorId);
 
     /** 当前状态/角色下可执行的按钮。 */
     List<TicketOperation> availableOperations(Long ticketId, TicketRole role);

@@ -2,12 +2,12 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, Document, MagicStick, Picture, Upload } from '@element-plus/icons-vue'
+import { ArrowLeft, Document, EditPen, Lock, MagicStick, Picture, Upload } from '@element-plus/icons-vue'
 import { getSuggestionDetail, getTicketActions, getTicketDetail } from '@/api/tickets'
 import {
   deleteAttachment, getAttachmentBlob, getAttachments, uploadAttachment,
 } from '@/api/attachments'
-import { getEngineers } from '@/api/master'
+import { getCategories, getEngineers } from '@/api/master'
 import {
   acceptancePass,
   acceptanceReject,
@@ -20,10 +20,11 @@ import {
   recallTicket,
   rejectSuggestion,
   submitResult,
+  updateTicketInfo,
 } from '@/api/ticketWrite'
 import { useAuthStore } from '@/stores/auth'
 import { canDo } from '@/utils/permission'
-import { ACTION_LABEL, ROLE_LABEL, SKILL_LEVEL_META, STATUS_META } from '@/constants/dict'
+import { ACTION_LABEL, PRIORITY_OPTIONS, ROLE_LABEL, SKILL_LEVEL_META, STATUS_META } from '@/constants/dict'
 import { formatConfidence, formatDateTimeFull, formatScore } from '@/utils/format'
 import StatusTag from '@/components/StatusTag.vue'
 import PriorityTag from '@/components/PriorityTag.vue'
@@ -160,6 +161,8 @@ watch(
     suggestion.value = null
     serverActions.value = null
     activeTab.value = 'records'
+    editDialog.visible = false
+    invalidAssignError.value = ''
     pendingRequestIds.clear()
     refreshAll()
   }
@@ -239,6 +242,13 @@ const canAdopt = computed(() => actions.value.some((a) => a.key === 'ADOPT' && !
 const canReject = computed(() => actions.value.some((a) => a.key === 'REJECT'))
 const canRecall = computed(() => actions.value.some((a) => a.key === 'RECALL'))
 
+// 状态机演示：调度员对不可派单状态仍保留“派单”按钮，由后端状态机实际拒绝，而不是前端隐藏按钮。
+const invalidStateAssign = computed(() => {
+  if (!ticket.value || !isDispatcher.value || ticket.value.fullDetail === false) return false
+  return !['SUBMITTED', 'AI_SUGGESTED'].includes(ticket.value.status)
+})
+const invalidAssignError = ref('')
+
 // AI 建议工程师在候选列表里对应的系统账号（派单接口要 userId，不是 engineer.id）
 const suggestedUserId = computed(() => {
   const s = suggestion.value
@@ -282,6 +292,74 @@ const dialog = reactive({
 
 // 验收评分弹窗：提交人打分后写回工程师历史平均评分，AI 候选打分随真实表现变化
 const rateDialog = reactive({ visible: false, score: 5, submitting: false })
+
+// 调度员编辑工单基础信息：不改变状态机，保存后刷新详情并记录操作留痕
+const editDialog = reactive({
+  visible: false,
+  submitting: false,
+  loadingCategories: false,
+  categories: [],
+  form: { title: '', description: '', location: '', categoryId: null, priority: 2, version: 0 },
+})
+
+async function openEditDialog() {
+  const t = ticket.value
+  if (!t || !isDispatcher.value) return
+  editDialog.form.title = t.title || ''
+  editDialog.form.description = t.description || ''
+  editDialog.form.location = t.location || ''
+  editDialog.form.categoryId = t.categoryId ?? null
+  editDialog.form.priority = t.priority ?? 2
+  editDialog.form.version = t.version ?? 0
+  editDialog.visible = true
+  editDialog.loadingCategories = true
+  try {
+    const data = await getCategories({ pageNum: 1, pageSize: 100 })
+    editDialog.categories = data?.list || []
+  } catch (e) {
+    editDialog.categories = []
+  } finally {
+    editDialog.loadingCategories = false
+  }
+}
+
+async function submitEditInfo() {
+  const form = editDialog.form
+  if (!form.title.trim()) {
+    ElMessage.warning('请填写工单标题')
+    return
+  }
+  if (!form.description.trim()) {
+    ElMessage.warning('请填写问题描述')
+    return
+  }
+  if (!form.location.trim()) {
+    ElMessage.warning('请填写地点')
+    return
+  }
+  if (!form.categoryId) {
+    ElMessage.warning('请选择工单分类')
+    return
+  }
+  editDialog.submitting = true
+  try {
+    await updateTicketInfo(ticket.value.id, {
+      title: form.title.trim(),
+      description: form.description.trim(),
+      location: form.location.trim(),
+      categoryId: form.categoryId,
+      priority: form.priority,
+      version: form.version,
+    })
+    ElMessage.success('工单信息已更新')
+    editDialog.visible = false
+    await refreshAll()
+  } catch (e) {
+    /* 具体错误（参数校验、分类不存在、乐观锁冲突、越权）由拦截器提示 */
+  } finally {
+    editDialog.submitting = false
+  }
+}
 
 const DIALOG_META = {
   REJECT: {
@@ -360,6 +438,8 @@ async function resolveAdoptUserId() {
 }
 
 async function handleAction(action) {
+  if (action === 'ASSIGN') invalidAssignError.value = ''
+
   // 采纳建议：确认框 → adopt（带建议工程师 userId）
   if (action === 'ADOPT') {
     const targetUserId = await resolveAdoptUserId()
@@ -498,6 +578,10 @@ async function submitDialog() {
     const ambiguous = isAmbiguousFailure(e)
     // 网络异常/超时：服务端可能已执行成功，关闭弹窗并刷新详情，避免用户对着旧状态重复提交
     if (ambiguous) dialog.visible = false
+    if (action === 'ASSIGN' && invalidStateAssign.value && !ambiguous) {
+      invalidAssignError.value = e?.message || '后端状态机拒绝了本次派单'
+      dialog.visible = false
+    }
     await syncAfterFailure(e, action)
     /* 具体错误已由拦截器提示 */
   } finally {
@@ -598,19 +682,31 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
         <StatusTag :status="ticket.status" />
         <PriorityTag :value="ticket.priority" />
         <span v-if="ticket.reworkCount > 0" class="rework-tag">返工 {{ ticket.reworkCount }} 次</span>
+        <el-button
+          v-if="isDispatcher && fullDetail"
+          size="small"
+          :icon="EditPen"
+          @click="openEditDialog"
+        >
+          编辑工单
+        </el-button>
+        <span v-if="!fullDetail" class="restricted-pill"><el-icon><Lock /></el-icon>受限视图</span>
       </div>
     </div>
 
     <template v-if="ticket">
-      <el-alert
-        v-if="!fullDetail"
-        type="info"
-        :closable="false"
-        show-icon
-        title="仅可查看简略信息"
-        description="你不是该工单的提交人或处理人，问题描述、联系方式、AI 建议与处理记录仅归属人及调度员可见。"
-        class="mb12"
-      />
+      <div v-if="!fullDetail" class="restricted-banner" role="status">
+        <span class="restricted-banner-icon"><el-icon><Lock /></el-icon></span>
+        <div class="restricted-banner-copy">
+          <div class="restricted-banner-title">数据级保护已生效：仅可查看简略信息</div>
+          <p>
+            你不是该工单的提交人或当前处理人（当前身份：{{ ROLE_LABEL[auth.role] || auth.role }}）。
+            问题描述、联系方式、AI 建议、处理记录和附件已隐藏，操作按钮也不会显示；
+            只有归属人与调度员可以查看完整详情。
+          </p>
+        </div>
+        <span class="restricted-banner-tag">RESTRICTED</span>
+      </div>
       <el-alert
         v-if="ticket.reworkCount >= 2"
         type="error"
@@ -618,10 +714,25 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
         show-icon
         :title="`该工单已返工 ${ticket.reworkCount} 次，建议调度员介入处理`"
       />
+      <el-alert
+        v-if="invalidAssignError"
+        type="error"
+        :closable="false"
+        show-icon
+        title="该订单状态无法继续派单"
+        :description="`后端状态机拒绝了本次派单请求：${invalidAssignError}。工单状态没有被修改。`"
+        class="state-reject-alert"
+      />
 
       <!-- 操作栏 -->
-      <div v-if="fullDetail && actions.length" class="panel action-bar">
-        <span class="action-hint">当前状态与角色可执行：</span>
+      <div
+        v-if="fullDetail && (actions.length || invalidStateAssign)"
+        class="panel action-bar"
+        :class="{ 'action-bar-invalid': invalidStateAssign }"
+      >
+        <span class="action-hint">
+          {{ invalidStateAssign ? '状态机校验：当前状态不可派单，点击「派单」验证后端会拒绝：' : '当前状态与角色可执行：' }}
+        </span>
         <div class="action-buttons">
           <el-tooltip
             v-for="a in actions"
@@ -639,6 +750,15 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
               >
                 {{ a.label }}
               </el-button>
+            </span>
+          </el-tooltip>
+          <el-tooltip
+            v-if="invalidStateAssign"
+            content="当前状态不允许派单；点击后会提交给后端，由状态机拦截拒绝"
+            placement="top"
+          >
+            <span>
+              <el-button type="primary" plain @click="handleAction('ASSIGN')">派单</el-button>
             </span>
           </el-tooltip>
         </div>
@@ -1044,6 +1164,57 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
         <el-button type="primary" :loading="rateDialog.submitting" @click="submitRate">确认验收</el-button>
       </template>
     </el-dialog>
+
+    <!-- 调度员编辑工单基础信息 -->
+    <el-dialog v-model="editDialog.visible" title="编辑工单信息" width="620px" destroy-on-close>
+      <p class="dialog-tip">
+        仅调度员可编辑。保存后更新工单基础信息并写入「操作留痕」；不会改变工单状态、提交人和处理人。
+      </p>
+      <el-form label-position="top" @submit.prevent>
+        <el-form-item label="工单标题" required>
+          <el-input v-model="editDialog.form.title" maxlength="100" show-word-limit placeholder="请输入工单标题" />
+        </el-form-item>
+        <el-form-item label="问题描述" required>
+          <el-input
+            v-model="editDialog.form.description"
+            type="textarea"
+            :autosize="{ minRows: 4, maxRows: 9 }"
+            placeholder="请输入问题描述"
+          />
+        </el-form-item>
+        <el-form-item label="地点" required>
+          <el-input v-model="editDialog.form.location" maxlength="100" show-word-limit placeholder="请输入地点" />
+        </el-form-item>
+        <div class="edit-info-grid">
+          <el-form-item label="工单分类" required>
+            <el-select
+              v-model="editDialog.form.categoryId"
+              :loading="editDialog.loadingCategories"
+              placeholder="请选择工单分类"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="c in editDialog.categories"
+                :key="c.id"
+                :label="c.enabled === 0 ? `${c.name}（已停用）` : c.name"
+                :value="c.id"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="优先级" required>
+            <el-radio-group v-model="editDialog.form.priority">
+              <el-radio-button v-for="p in PRIORITY_OPTIONS" :key="p.value" :value="p.value">
+                {{ p.label }}
+              </el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="editDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="editDialog.submitting" @click="submitEditInfo">保存修改</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -1412,6 +1583,98 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
   gap: 16px;
   font-size: 14px;
   color: var(--t-main);
+}
+
+.restricted-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid #f0d2a4;
+  border-radius: 999px;
+  color: #9c651b;
+  background: #fff7e8;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.restricted-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #f1d9ad;
+  border-left: 4px solid #e09a3c;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffaf1 0%, #fffdf8 100%);
+  box-shadow: 0 6px 16px rgba(91, 58, 11, 0.045);
+}
+
+.restricted-banner-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: #b8751c;
+  background: #ffefd3;
+}
+
+.restricted-banner-icon .el-icon {
+  font-size: 18px;
+}
+
+.restricted-banner-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.restricted-banner-title {
+  margin-top: 2px;
+  color: #6d4a17;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.restricted-banner p {
+  margin: 5px 0 0;
+  color: #866b45;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.restricted-banner-tag {
+  flex-shrink: 0;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  color: #a16b20;
+  background: #fff1d8;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+}
+
+.action-bar-invalid {
+  border-color: #f0d5a9;
+  background: linear-gradient(90deg, #fff9ee 0%, #ffffff 78%);
+}
+
+.action-bar-invalid .action-hint {
+  color: #8a651f;
+}
+
+.state-reject-alert {
+  border: 1px solid #f0c8c5;
+}
+
+.edit-info-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
 }
 
 @media (max-width: 900px) {

@@ -38,7 +38,7 @@ function fillDemo(acc) {
 function resolveAfterLogin(redirect) {
   const home = ROLE_HOME[auth.role] || '/'
   const path = typeof redirect === 'string' ? redirect.split('?')[0] : ''
-  if (!path || !path.startsWith('/') || path.startsWith('//') || ['/login', '/register', '/403'].includes(path)) {
+  if (!path || !path.startsWith('/') || path.startsWith('//') || ['/login', '/register', '/401', '/403'].includes(path)) {
     return home
   }
   try {
@@ -62,7 +62,15 @@ async function handleLogin() {
   try {
     await auth.login({ username: form.username.trim(), password: form.password })
     ElMessage.success(`欢迎回来，${auth.user?.realName || auth.user?.username}`)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    let redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    if (!redirect) {
+      try {
+        redirect = sessionStorage.getItem('g01_login_redirect') || ''
+        sessionStorage.removeItem('g01_login_redirect')
+      } catch (e) {
+        redirect = ''
+      }
+    }
     router.replace(resolveAfterLogin(redirect))
   } catch (e) {
     pendingTip.value = String(e?.message || '').includes('待审核')

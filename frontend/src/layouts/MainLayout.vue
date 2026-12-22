@@ -208,6 +208,11 @@ async function handleCommand(cmd) {
     return
   }
   await auth.logout()
+  try {
+    sessionStorage.removeItem('g01_login_redirect')
+  } catch (e) {
+    /* sessionStorage 不可用时忽略 */
+  }
   ElMessage.success('已退出登录')
   router.replace('/login')
 }

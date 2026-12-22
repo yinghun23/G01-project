@@ -139,6 +139,14 @@ public class TicketWriteController {
         return Result.ok();
     }
 
+    @PutMapping("/{id}")
+    @RequireRole(RoleCode.DISPATCHER)
+    @Operation(summary = "编辑工单信息", description = "仅调度员。可修改标题、问题描述、地点、分类、优先级；写操作记录，不改变工单状态")
+    public Result<Void> editBasicInfo(@PathVariable Long id, @Valid @RequestBody EditTicketDTO dto) {
+        facade.editBasicInfo(id, dto, UserContext.getUserId());
+        return Result.ok();
+    }
+
     @GetMapping("/{id}/actions")
     @Operation(summary = "可用操作按钮", description = "当前状态+当前角色下可执行的写操作，供前端渲染按钮")
     public Result<List<TicketOperation>> actions(@PathVariable Long id) {

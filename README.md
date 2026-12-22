@@ -135,6 +135,13 @@ mvn test
 
 ## 文档索引
 
+- 3.0 压缩包说明：`docs/00-先看-3.0-整合说明.md`
+- 3.0 演示与答辩操作指南：`docs/00-演示与答辩操作指南-3.0.md`
+- 3.0 自检结果：`docs/00-自检结果-3.0.md`
+- 3.0 前端审查与优化建议：`docs/00-前端审查与优化建议-3.0.md`
+- 2.0 演示与答辩操作指南：`docs/00-演示与答辩操作指南-2.0.md`
+- 2.0 自检结果：`docs/00-自检结果-2.0.md`
+- 2.0 压缩包使用说明：`docs/00-使用说明-先看-2.0.md`
 - 需求与状态机：`docs/requirements.md`
 - 数据库设计与 ER 图：`docs/database-design.md`、`docs/images/er-diagram.png`
 - 接口文档：`docs/api-doc/`（`openapi-full.json` 为全量）

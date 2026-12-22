@@ -7,6 +7,7 @@ import com.g01.ticket.modules.ai.service.SuggestionService;
 import com.g01.ticket.modules.notify.service.NotificationService;
 import com.g01.ticket.modules.ticket.entity.Ticket;
 import com.g01.ticket.modules.ticket.write.core.*;
+import com.g01.ticket.modules.ticket.write.dto.EditTicketDTO;
 import com.g01.ticket.modules.ticket.write.service.TicketWriteFacade;
 import com.g01.ticket.security.RoleCode;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
     private final SuggestionService suggestionService;
     private final NotificationService notificationService;
     private final TicketRatingService ratingService;
+    private final TicketEditService ticketEditService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -116,6 +118,12 @@ public class TicketWriteFacadeImpl implements TicketWriteFacade {
                 .reason(reason);
         suggestionService.markRejected(ticketId, reason);
         return translate(() -> writeService.execute(cmd));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void editBasicInfo(Long ticketId, EditTicketDTO dto, Long operatorId) {
+        ticketEditService.editBasicInfo(ticketId, dto, operatorId);
     }
 
     @Override

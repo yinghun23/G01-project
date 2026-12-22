@@ -19,6 +19,11 @@ const routes = [
     meta: { public: true, title: '无权访问' },
   },
   {
+    path: '/401',
+    component: () => import('@/views/Forbidden.vue'),
+    meta: { public: true, title: '请先登录' },
+  },
+  {
     path: '/',
     component: () => import('@/layouts/MainLayout.vue'),
     children: [
@@ -96,15 +101,23 @@ router.beforeEach(async (to) => {
   const auth = useAuthStore()
 
   if (to.meta.public) {
-    // 已登录用户访问登录/注册页时，直接回到各自首页
-    if (auth.token && auth.user && (to.path === '/login' || to.path === '/register')) {
+    // 已登录用户访问登录/注册/未登录页时，直接回到各自首页
+    if (auth.token && auth.user && (to.path === '/login' || to.path === '/register' || to.path === '/401')) {
       return ROLE_HOME[auth.role] || '/'
     }
     return true
   }
 
   if (!auth.token) {
-    return { path: '/login', query: { redirect: to.fullPath } }
+    // 未登录不是越权（403），而是未认证（401）：先显示“请先登录”，再由用户去登录。
+    if (to.path === '/') return { path: '/login' }
+    return {
+      path: '/401',
+      query: {
+        from: to.fullPath,
+        required: to.meta.roles ? to.meta.roles.join(',') : '',
+      },
+    }
   }
 
   if (!auth.user) {
@@ -112,7 +125,13 @@ router.beforeEach(async (to) => {
       await auth.fetchMe()
     } catch (e) {
       auth.clear()
-      return { path: '/login', query: { redirect: to.fullPath } }
+      return {
+        path: '/401',
+        query: {
+          from: to.fullPath,
+          required: to.meta.roles ? to.meta.roles.join(',') : '',
+        },
+      }
     }
   }
 
@@ -121,7 +140,13 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
-    return '/403'
+    return {
+      path: '/403',
+      query: {
+        from: to.fullPath,
+        required: to.meta.roles.join(','),
+      },
+    }
   }
 
   return true
