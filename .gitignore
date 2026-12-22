@@ -17,6 +17,9 @@ application-local.yml
 logs/
 *.log
 
+# ---- 运行时上传文件 ----
+uploads/
+
 # ---- 系统 ----
 .DS_Store
 Thumbs.db
