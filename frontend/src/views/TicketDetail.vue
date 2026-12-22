@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, Document, EditPen, Lock, MagicStick, Picture, Upload } from '@element-plus/icons-vue'
+import { ArrowLeft, Document, EditPen, Lock, MagicStick, Picture, Plus, Upload } from '@element-plus/icons-vue'
 import { getSuggestionDetail, getTicketActions, getTicketDetail } from '@/api/tickets'
 import {
   deleteAttachment, getAttachmentBlob, getAttachments, uploadAttachment,
@@ -288,6 +288,7 @@ const dialog = reactive({
   targetUserId: null,
   options: [],
   loadingOptions: false,
+  files: [],
 })
 
 // 验收评分弹窗：提交人打分后写回工程师历史平均评分，AI 候选打分随真实表现变化
@@ -392,7 +393,7 @@ const DIALOG_META = {
   },
   SUBMIT_RESULT: {
     title: '提交处理结果',
-    tip: '提交后工单仍为「处理中」，等待提交人或调度员验收（不超过 500 字）。',
+    tip: '提交后工单仍为「处理中」，等待提交人验收；可同时选择上传现场图片（文本不超过 500 字）。',
     placeholder: '请描述处理过程与结果（必填）',
     required: true,
     maxLength: 500,
@@ -505,8 +506,13 @@ async function handleAction(action) {
   dialog.text = ''
   dialog.targetUserId = null
   dialog.options = []
+  dialog.files = []
   dialog.visible = true
   if (action === 'ASSIGN') await loadAssignOptions()
+}
+
+function handleResultUploadExceed() {
+  ElMessage.warning('一次最多选择 6 张图片')
 }
 
 async function loadAssignOptions() {
@@ -571,7 +577,24 @@ async function submitDialog() {
   dialog.submitting = true
   try {
     await runAction(action, { text: dialog.text.trim(), targetUserId: dialog.targetUserId })
-    ElMessage.success('操作成功')
+    if (action === 'SUBMIT_RESULT') {
+      const files = (dialog.files || []).map((f) => f.raw).filter(Boolean)
+      let failedImages = 0
+      for (const file of files) {
+        try {
+          await uploadAttachment(ticket.value.id, file)
+        } catch (e) {
+          failedImages += 1
+        }
+      }
+      if (failedImages) {
+        ElMessage.warning(`处理结果已提交，但有 ${failedImages} 张图片上传失败，可在「工单附件」区域重新上传`)
+      } else {
+        ElMessage.success(files.length ? `操作成功，已上传 ${files.length} 张图片` : '操作成功')
+      }
+    } else {
+      ElMessage.success('操作成功')
+    }
     dialog.visible = false
     await refreshAll()
   } catch (e) {
@@ -1146,6 +1169,23 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
         :placeholder="currentDialogMeta.placeholder"
       />
 
+      <div v-if="dialog.action === 'SUBMIT_RESULT'" class="result-upload">
+        <div class="upload-label">现场图片（可选）</div>
+        <el-upload
+          v-model:file-list="dialog.files"
+          action="#"
+          :auto-upload="false"
+          :multiple="true"
+          accept="image/*"
+          list-type="picture-card"
+          :limit="6"
+          :on-exceed="handleResultUploadExceed"
+        >
+          <el-icon><Plus /></el-icon>
+        </el-upload>
+        <div class="muted small">可选择多张现场图片，单张不超过 10MB；提交处理结果后上传。</div>
+      </div>
+
       <template #footer>
         <el-button @click="dialog.visible = false">取消</el-button>
         <el-button type="primary" :loading="dialog.submitting" @click="submitDialog">确认</el-button>
@@ -1492,6 +1532,20 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
   font-size: 13px;
   color: var(--t-sub);
   line-height: 1.7;
+}
+
+.result-upload {
+  margin-top: 14px;
+}
+
+.result-upload .upload-label {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.result-upload .muted {
+  margin-top: 6px;
 }
 
 .assign-list {

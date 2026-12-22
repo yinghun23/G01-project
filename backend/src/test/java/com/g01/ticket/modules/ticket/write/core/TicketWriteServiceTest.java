@@ -150,10 +150,10 @@ class TicketWriteServiceTest {
                 cmd(TicketOperation.ACCEPTANCE_PASS).ticket(id).operator(9L)
                         .role(TicketRole.REPORTER)));
 
-        // 调度员可以验收（角色允许，不受 reporter 归属限制）
-        assertEquals(TicketStatus.CLOSED, service.execute(
+        // 3.0 起验收/评价仅由提交人完成，调度员不能再验收
+        assertThrows(IllegalTransitionException.class, () -> service.execute(
                 cmd(TicketOperation.ACCEPTANCE_PASS).ticket(id).operator(2L)
-                        .role(TicketRole.DISPATCHER)).getStatus());
+                        .role(TicketRole.DISPATCHER)));
     }
 
     @Test

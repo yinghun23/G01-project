@@ -1016,7 +1016,7 @@
               },
               {
                 "key": "Authorization",
-                "value": "Bearer {{dispatcherToken}}"
+                "value": "Bearer {{reporterToken}}"
               }
             ],
             "body": {
@@ -1029,7 +1029,7 @@
               }
             },
             "url": "{{baseUrl}}/api/tickets/12/rework",
-            "description": "seed 中 12 号工单为 PROCESSING，调度员验收不通过，仍为 PROCESSING。"
+            "description": "seed 中 12 号工单为 PROCESSING，提交人验收不通过，仍为 PROCESSING。"
           },
           "response": []
         },

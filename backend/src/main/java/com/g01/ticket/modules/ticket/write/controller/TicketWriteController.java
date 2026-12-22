@@ -99,7 +99,7 @@ public class TicketWriteController {
     }
 
     @PostMapping("/{id}/verify")
-    @RequireRole({RoleCode.REPORTER, RoleCode.DISPATCHER})
+    @RequireRole(RoleCode.REPORTER)
     @Operation(summary = "验收通过", description = "状态 PROCESSING → CLOSED；可提交 1-5 分验收评分，写回工程师历史平均评分")
     public Result<Void> verify(@PathVariable Long id, @Valid @RequestBody VerifyDTO dto) {
         facade.verify(id, dto.getRequestId(), dto.getScore(), UserContext.getRole(), UserContext.getUserId());
@@ -107,7 +107,7 @@ public class TicketWriteController {
     }
 
     @PostMapping("/{id}/rework")
-    @RequireRole({RoleCode.REPORTER, RoleCode.DISPATCHER})
+    @RequireRole(RoleCode.REPORTER)
     @Operation(summary = "验收不通过（返工）", description = "状态 PROCESSING 自环回流，rework_count+1，异常分支")
     public Result<Void> rework(@PathVariable Long id, @Valid @RequestBody RejectDTO dto) {
         facade.write(new TicketCommand()

@@ -139,7 +139,7 @@ public class TicketWriteService {
     /**
      * 数据归属校验。
      * <p>角色校验只回答"这类人能做什么"，这里回答"这个人能操作哪张单"：
-     * 接单/提交结果/追加记录必须是该工单的 assignee；验收/返工必须是 reporter（调度员除外）。</p>
+     * 接单/提交结果/追加记录必须是该工单的 assignee；验收/返工只能由该工单的 reporter 本人完成。</p>
      */
     private void checkOwnership(TicketCommand cmd, TicketRow current) {
         if (current == null || cmd.getRole() == null || cmd.getOperatorId() == null) {
@@ -158,9 +158,6 @@ public class TicketWriteService {
         boolean reporterAction = op == TicketOperation.ACCEPTANCE_PASS
                 || op == TicketOperation.ACCEPTANCE_REJECT;
         if (reporterAction) {
-            if (cmd.getRole() == TicketRole.DISPATCHER) {
-                return;
-            }
             if (!cmd.getOperatorId().equals(current.getReporterId())) {
                 throw new ForbiddenException("只有提交人本人可以验收该工单");
             }

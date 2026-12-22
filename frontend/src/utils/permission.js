@@ -26,7 +26,7 @@ export function canDo(action, ticket, user) {
       return isAssignee && status === 'PROCESSING'
     case 'ACCEPTANCE_PASS':
     case 'ACCEPTANCE_REJECT':
-      return (isDispatcher || isReporter) && status === 'PROCESSING'
+      return isReporter && status === 'PROCESSING'
     default:
       return false
   }

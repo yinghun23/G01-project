@@ -36,7 +36,6 @@ public final class TicketStateMachine {
         Set<TicketRole> dispatcher = EnumSet.of(TicketRole.DISPATCHER);
         Set<TicketRole> engineer = EnumSet.of(TicketRole.ENGINEER);
         Set<TicketRole> dispatcherAndEngineer = EnumSet.of(TicketRole.DISPATCHER, TicketRole.ENGINEER);
-        Set<TicketRole> reporterAndDispatcher = EnumSet.of(TicketRole.REPORTER, TicketRole.DISPATCHER);
         Set<TicketRole> all = EnumSet.allOf(TicketRole.class);
 
         // 新建 → 已提交
@@ -55,10 +54,10 @@ public final class TicketStateMachine {
         // 提交处理结果 / 追加记录：处理中（自环）
         add(TicketStatus.PROCESSING, TicketStatus.PROCESSING, TicketOperation.SUBMIT_RESULT, engineer);
         add(TicketStatus.PROCESSING, TicketStatus.PROCESSING, TicketOperation.APPEND_RECORD, engineer);
-        // 验收通过：处理中 → 已关闭（提交人或调度员）
-        add(TicketStatus.PROCESSING, TicketStatus.CLOSED, TicketOperation.ACCEPTANCE_PASS, reporterAndDispatcher);
+        // 验收通过：处理中 → 已关闭（仅提交人）
+        add(TicketStatus.PROCESSING, TicketStatus.CLOSED, TicketOperation.ACCEPTANCE_PASS, reporter);
         // 验收不通过：处理中 → 处理中（自环回流，异常分支）
-        add(TicketStatus.PROCESSING, TicketStatus.PROCESSING, TicketOperation.ACCEPTANCE_REJECT, reporterAndDispatcher);
+        add(TicketStatus.PROCESSING, TicketStatus.PROCESSING, TicketOperation.ACCEPTANCE_REJECT, reporter);
         // 回收订单：已派单/处理中 → 已提交（清空处理人，重新进入待派单池）
         add(TicketStatus.ASSIGNED, TicketStatus.SUBMITTED, TicketOperation.RECALL, dispatcher);
         add(TicketStatus.PROCESSING, TicketStatus.SUBMITTED, TicketOperation.RECALL, dispatcher);
