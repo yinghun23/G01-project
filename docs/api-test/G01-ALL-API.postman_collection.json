@@ -3518,7 +3518,7 @@
                 "header": [
                   {
                     "key": "Accept",
-                    "value": "application/json"
+                    "value": "*/*"
                   },
                   {
                     "key": "Authorization",
@@ -3558,7 +3558,7 @@
                 "header": [
                   {
                     "key": "Accept",
-                    "value": "application/json"
+                    "value": "*/*"
                   },
                   {
                     "key": "Authorization",
@@ -3598,7 +3598,7 @@
                 "header": [
                   {
                     "key": "Accept",
-                    "value": "application/json"
+                    "value": "*/*"
                   },
                   {
                     "key": "Authorization",
@@ -3647,7 +3647,7 @@
                 "header": [
                   {
                     "key": "Accept",
-                    "value": "application/json"
+                    "value": "*/*"
                   },
                   {
                     "key": "Authorization",
