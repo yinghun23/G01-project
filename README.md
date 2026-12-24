@@ -153,6 +153,7 @@ mvn test
 - 业务流程与测试记录：`docs/business-flow-record.md`
 - 分工与提交数：`docs/contribution-table.md`
 - AI 使用说明：`docs/ai-usage-statement.md`
+- 课程设计报告：`docs/G01-课程设计报告.docx`
 - 后端详细说明：`backend/README.md`
 
 ## 说明
