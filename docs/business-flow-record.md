@@ -1,17 +1,16 @@
 # 业务流程与测试记录
 
 > 项目：G01/T09 智能工单分派助手  
-> 记录日期：2026-12-19  
-> 环境：JDK 21、Spring Boot 3.3.5、MySQL 8.0（腾讯云）、Maven 3.9、Apifox 自动化测试  
-> 测试集合：`docs/api-test/G01-ALL-API.postman_collection.json`（73 个请求，顺序 C → A → B）  
-> 结果截图：`docs/api-test/run-result.png`  
-> 最近一次接口测试：**73 / 73 请求通过，99 个断言全部通过，0 失败，总耗时 13.68 s**
+> 记录日期：2026-12-24  
+> 环境：JDK 21、Spring Boot 3.3.5、MySQL 8.0（腾讯云）、Maven 3.9、Newman/Apifox  
+> 测试集合：`docs/api-test/G01-ALL-API.postman_collection.json`（94 个请求，顺序 C → A → B → 第 04 组新特性）  
+> 最近一次接口测试：**94 / 94 请求通过，120 / 120 断言通过，0 失败**
 
 ---
 
 ## 1. 测试数据（seed）
 
-数据库使用 `database/schema.sql` + `database/seed.sql`，共 8 张表：
+数据库使用 `database/schema.sql` + `database/seed.sql`，共 11 张表（8 张基础表 + 3 张 3.0 扩展表）：
 
 | 表 | 行数 | 关键测试数据 |
 |---|---|---|
@@ -23,6 +22,9 @@
 | `ticket_record` | 52 | 包含提交、派单、处理、验收等记录 |
 | `ticket_status_log` | 78 | 完整的 5 状态流转时间线 |
 | `ai_suggestion` | 15 | 11 条已采纳、3 条驳回、1 条空建议（降级） |
+| `sys_user_audit_log` | 0 | 运行时注册审核、账号变更产生 |
+| `ticket_attachment` | 0 | 运行时上传报修附件或处理结果图片产生 |
+| `sys_notification` | 0 | 运行时派单、审核、超时预警等事件产生 |
 
 演示账号密码均为 `Test@1234`（库中为 BCrypt 哈希）。
 
@@ -57,7 +59,7 @@
 | 驳回 AI 建议 | `POST /api/tickets/14/reject`，reason 必填 | 200，14 号回到 `SUBMITTED`，建议记录 `adopted=0` 并保存驳回原因 |
 | 回收订单 RECALL | `POST /api/tickets/10/recall`，reason 必填 | 200，10 号 `ASSIGNED → SUBMITTED`，`assignee_id/assign_time/accept_time/finish_time` 清空 |
 | 回收后重新派单 | `POST /api/tickets/10/assign`，`engineerId=2` | 200，重新回到 `ASSIGNED`，处理人张工 |
-| 验收不通过（返工） | `POST /api/tickets/12/rework`（dispatcher01） | 200，仍为 `PROCESSING`，`rework_count + 1` |
+| 验收不通过（返工） | `POST /api/tickets/12/rework`（reporter01） | 200，仍为 `PROCESSING`，`rework_count + 1` |
 | 调度员强制关闭 | `POST /api/tickets/15/close`，reason 必填 | 200，`CLOSED` |
 | 派单给满载工程师 | 对 14 号执行 `assign`，`engineerId=3`（王工 2/2） | 400 `目标工程师已满载（2/2），无法派单` |
 | 派单给离岗工程师 | 对 14 号执行 `assign`，`engineerId=5`（陈工 onDuty=0） | 400 `目标工程师当前不在岗，无法派单` |
@@ -74,7 +76,7 @@
 |---|---|---|
 | 非被派工程师接单 | engineer02（王工）× `POST /api/tickets/10/accept`（10 号派给张工） | 403 `该工单未派给你，无权执行「ACCEPT」` |
 | 非提交人验收 | reporter01 × `POST /api/tickets/11/verify`（11 号提交人钱同学） | 403 `只有提交人本人可以验收该工单` |
-| 提交人调用建议预览 | reporter01 × `POST /api/ai/suggest` | 403 |
+| 工程师调用建议预览 | engineer01 × `POST /api/ai/suggest` | 403 |
 | 提交人访问统计 | reporter01 × `GET /api/stats/overview` | 403 |
 | 提交人新增分类 | reporter01 × `POST /api/categories` | 403 |
 | 提交人查看他人工单详情 | reporter01 × `GET /api/tickets/2` | 200，但仅返回简略信息：`fullDetail=false`，无 `description`、电话、处理记录、状态日志、AI 建议 |
@@ -169,5 +171,14 @@ BUILD SUCCESS
 2. 启动后端（默认 `dev` profile，环境变量见根目录 README / `backend/README.md`）
 3. 在 Apifox 或 Postman 导入 `docs/api-test/G01-ALL-API.postman_collection.json`
 4. Apifox 运行前关闭「自动化测试」的响应校验（负向用例返回 400/401/403 属于预期）
-5. 按集合内顺序 **01 C → 02 A → 03 B** 运行，得到 73 / 73 通过
+5. 按集合内顺序 **01 C → 02 A → 03 B → 04 新特性** 运行，得到 94 / 94 通过、120 / 120 断言通过
 6. 如需再次运行，先重复第 1 步恢复 seed 数据
+
+---
+
+## 11. 3.0 扩展功能验证补充
+
+- 第 04 组接口测试共 21 个请求，覆盖能力评估、账号审核与管理、站内通知、工单附件、验收评分、调度员编辑和 CSV 报表导出；全量回归中全部通过。
+- 验收/评分仅允许提交人本人操作；调度员调用验收或返工接口返回 403。
+- 工程师提交处理结果时可选择上传现场图片，图片通过附件接口写入 `ticket_attachment`；附件读取和删除按归属人与调度员范围校验。
+- 3.0 前端为 Vue 3 + Vite 三端界面；AI 建议在同义词归一化后对“上不了网”“空调不凉”等口语描述也能命中对应分类。

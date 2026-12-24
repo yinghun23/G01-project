@@ -1,7 +1,7 @@
 # 云数据库接入说明（腾讯云 CDB · MySQL 8.0）
 
 > 这是给全组开发联调用的共享库。**密码只发在群里，不写进本文件、不写进代码**。
-> 维护人：C。任何人不要在云库上执行 `schema.sql`（会 DROP 重建）。
+> 维护人：C。需要重置演示数据时才在确认无人使用的情况下执行 `schema.sql` + `seed.sql`（会 DROP 重建）。
 
 ## 1. 实例信息
 
@@ -60,14 +60,21 @@ WHERE DB = 'g01_ticket';
 
 云库出现 `user=yuanfeng` 的连接 → 应用连的就是云库。
 
-## 4. 数据现状（最近一次核对）
+## 4. 数据现状（2026-12-24 核对）
 
 | 表 | 行数 | 说明 |
 |---|---|---|
-| sys_user | 7 | A 已导入 |
-| ticket_category | 10 | A 已导入 |
-| engineer | 4 | A 已导入 |
-| ticket / ticket_record / ticket_status_log / ai_suggestion | 0 | 等 C 补 seed |
+| sys_user | 16 | 4 个提交人（其中 1 个禁用）、10 个工程师、2 个调度员 |
+| ticket_category | 10 | 空调、水电、网络等 10 类 |
+| engineer | 10 | 含离岗、满载演示数据 |
+| engineer_assessment_log | 10 | 每位工程师 1 条能力评估留痕 |
+| ticket | 15 | 5 种状态：CLOSED 9 / PROCESSING 3 / ASSIGNED 1 / AI_SUGGESTED 1 / SUBMITTED 1 |
+| ticket_record | 52 | 主流程与异常流程处理记录 |
+| ticket_status_log | 78 | 5 状态流转时间线 |
+| ai_suggestion | 15 | 采纳、驳回与降级空建议 |
+| sys_user_audit_log | 0 | 3.0 运行时审核产生 |
+| ticket_attachment | 0 | 3.0 运行时上传附件产生 |
+| sys_notification | 0 | 3.0 运行时通知产生；SLA 扫描后会生成提示 |
 
 ## 5. 注意事项
 

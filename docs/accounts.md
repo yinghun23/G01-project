@@ -2,7 +2,7 @@
 
 > 数据库：`gz-cdb-4lpay8vd.sql.tencentcdb.com:24687 / g01_ticket`（云数据库）
 > **密码统一：`Test@1234`**（16 个 `sys_user` 账号的 BCrypt 哈希完全一致，与登录页「演示账号」提示一致）
-> 状态均为 `status=1`（启用）。工程师档案由 `engineer.user_id` 关联 `sys_user.id`。
+> 账号状态以 `sys_user.status` 为准；其中 `reporter03` 为禁用演示账号，`engineer04` 已启用但在岗状态为离岗。工程师档案由 `engineer.user_id` 关联 `sys_user.id`。
 
 ## 调度员（DISPATCHER，2 个）
 
@@ -68,4 +68,4 @@
 - 调度员左侧「账号管理」：全部账号列表（关键词/状态/角色筛选），可启用/禁用、改角色、重置密码；改为工程师时自动补建工程师档案；不能操作自己或待审核账号，且保护最后一个启用中的调度员。每次变更写入 `sys_user_audit_log` 并给本人发站内通知，「变更留痕」tab 可查。接口：`GET /api/users`、`PUT /api/users/{id}`。
 - 所有角色可在顶栏用户下拉点「修改密码」，校验原密码后更新，写留痕。接口：`POST /api/auth/password`。
 - 报表导出：调度员在「工单调度」点「导出 CSV」按当前筛选导出工单明细（含 AI 置信度、验收评分、SLA 超时判定等 19 列），在「统计看板」点「导出报表 CSV」导出概览/采纳率/平均处理时长三段汇总。CSV 为 UTF-8 BOM，Excel 双击可直接打开。接口：`GET /api/exports/tickets`、`GET /api/exports/stats`（单次最多 5000 条）。
-- `docs/api-doc/openapi-full.json`（50 paths）、`openapi.json`、`openapi-c.json` 与 4 个 Postman 集合已同步上述全部新接口。
+- 当前最终全量接口以 `docs/api-doc/openapi-full.json`（50 条路径 / 57 个操作）为准；`openapi.json`、`openapi-c.json` 是早期分支快照。测试集合以 `G01-ALL-API.postman_collection.json`（94 个请求、120 个断言）为准。

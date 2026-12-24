@@ -93,6 +93,81 @@
         }
       }
     },
+    "/api/tickets/{id}": {
+      "get": {
+        "tags": [
+          "05-工单查询"
+        ],
+        "summary": "工单联表详情",
+        "description": "归属人返回完整详情；其他角色仅返回简略信息（fullDetail=false，不含描述、联系方式、建议与处理记录）",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "工单 id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultTicketDetailVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "07-工单写流程"
+        ],
+        "summary": "编辑工单信息",
+        "description": "仅调度员。可修改标题、问题描述、地点、分类、优先级；写操作记录，不改变工单状态",
+        "operationId": "editBasicInfo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditTicketDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/notifications/{id}/read": {
       "put": {
         "tags": [
@@ -1580,40 +1655,6 @@
         }
       }
     },
-    "/api/tickets/{id}": {
-      "get": {
-        "tags": [
-          "05-工单查询"
-        ],
-        "summary": "工单联表详情",
-        "description": "归属人返回完整详情；其他角色仅返回简略信息（fullDetail=false，不含描述、联系方式、建议与处理记录）",
-        "operationId": "detail",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "工单 id",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultTicketDetailVO"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/tickets/{id}/suggestion": {
       "get": {
         "tags": [
@@ -2286,88 +2327,107 @@
   },
   "components": {
     "schemas": {
-      "AdoptDTO": {
-        "required": [
-          "engineerId",
-          "requestId"
-        ],
+      "UserManageDTO": {
         "type": "object",
         "properties": {
-          "requestId": {
+          "status": {
+            "type": "integer",
+            "description": "状态：1 启用，0 禁用（待审核账号请走审核接口）",
+            "format": "int32"
+          },
+          "roleCode": {
+            "pattern": "REPORTER|ENGINEER|DISPATCHER",
+            "type": "string",
+            "description": "角色：REPORTER / ENGINEER / DISPATCHER"
+          },
+          "newPassword": {
+            "maxLength": 32,
+            "minLength": 8,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$",
+            "type": "string",
+            "description": "重置后的新密码，留空表示不重置",
+            "example": "Test@1234"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string",
+            "description": "操作备注，写入留痕"
+          }
+        },
+        "description": "账号管理请求"
+      },
+      "ResultVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
             "type": "string"
           },
-          "engineerId": {
+          "data": {
+            "type": "object"
+          },
+          "timestamp": {
             "type": "integer",
             "format": "int64"
           }
         }
       },
-      "AdoptionGroupVO": {
+      "EditTicketDTO": {
+        "required": [
+          "categoryId",
+          "description",
+          "location",
+          "priority",
+          "title"
+        ],
         "type": "object",
         "properties": {
+          "title": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
           "categoryId": {
             "type": "integer",
             "format": "int64"
           },
-          "categoryName": {
-            "type": "string"
-          },
-          "totalCount": {
+          "priority": {
+            "maximum": 3,
+            "minimum": 1,
             "type": "integer",
-            "format": "int64"
+            "format": "int32"
           },
-          "adoptedCount": {
+          "version": {
             "type": "integer",
-            "format": "int64"
-          },
-          "adoptionRate": {
-            "type": "number"
-          },
-          "rejectedCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "rejectionRate": {
-            "type": "number"
+            "format": "int32"
           }
-        },
-        "description": "按分类统计的建议采纳率与驳回率"
+        }
       },
-      "AdoptionStatVO": {
+      "EngineerCapacityDTO": {
         "type": "object",
         "properties": {
-          "totalCount": {
+          "capacity": {
+            "maximum": 50,
+            "minimum": 1,
             "type": "integer",
-            "description": "全局建议总数：包含空建议占位行",
-            "format": "int64"
-          },
-          "adoptedCount": {
-            "type": "integer",
-            "description": "全局采纳数",
-            "format": "int64"
-          },
-          "adoptionRate": {
-            "type": "number",
-            "description": "全局采纳率（百分比，两位小数）"
-          },
-          "rejectedCount": {
-            "type": "integer",
-            "description": "全局未采纳（驳回）建议数",
-            "format": "int64"
-          },
-          "rejectionRate": {
-            "type": "number",
-            "description": "全局建议驳回率（百分比，两位小数）"
-          },
-          "groups": {
-            "type": "array",
-            "description": "按建议分类分组；空建议不归入任何分类",
-            "items": {
-              "$ref": "#/components/schemas/AdoptionGroupVO"
-            }
+            "description": "可同时处理的工单上限",
+            "format": "int32",
+            "example": 5
           }
         },
-        "description": "建议采纳率统计"
+        "description": "工程师容量调整"
       },
       "AssessmentUpdateDTO": {
         "type": "object",
@@ -2406,65 +2466,6 @@
           }
         },
         "description": "工程师能力评估调整"
-      },
-      "AssignDTO": {
-        "required": [
-          "engineerId",
-          "requestId"
-        ],
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string"
-          },
-          "engineerId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "reason": {
-            "type": "string"
-          }
-        }
-      },
-      "AuditApproveDTO": {
-        "type": "object",
-        "properties": {
-          "groupName": {
-            "maxLength": 50,
-            "minLength": 0,
-            "type": "string",
-            "description": "所属班组",
-            "example": "制冷组"
-          },
-          "skills": {
-            "maxLength": 255,
-            "minLength": 0,
-            "type": "string",
-            "description": "技能编码，逗号分隔",
-            "example": "AC,ELEC"
-          },
-          "skillLevel": {
-            "maxLength": 20,
-            "minLength": 0,
-            "type": "string",
-            "description": "能力等级 JUNIOR/MIDDLE/SENIOR/EXPERT",
-            "example": "JUNIOR"
-          }
-        },
-        "description": "审核通过请求（可选参数）"
-      },
-      "AuditRejectDTO": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "maxLength": 255,
-            "minLength": 0,
-            "type": "string",
-            "description": "拒绝原因",
-            "example": "信息不完整，请补充后重新注册"
-          }
-        },
-        "description": "审核拒绝请求"
       },
       "CategoryDTO": {
         "required": [
@@ -2525,420 +2526,66 @@
         },
         "description": "工单分类新增/修改"
       },
-      "DurationGroupVO": {
+      "AuditRejectDTO": {
         "type": "object",
         "properties": {
-          "categoryId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "categoryName": {
-            "type": "string"
-          },
-          "closedCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "avgMinutes": {
-            "type": "number"
+          "reason": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string",
+            "description": "拒绝原因",
+            "example": "信息不完整，请补充后重新注册"
           }
         },
-        "description": "按分类统计的平均处理时长"
+        "description": "审核拒绝请求"
       },
-      "DurationStatVO": {
+      "AuditApproveDTO": {
         "type": "object",
         "properties": {
-          "closedCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "avgMinutes": {
-            "type": "number"
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DurationGroupVO"
-            }
-          }
-        },
-        "description": "平均处理时长统计"
-      },
-      "Engineer": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "userId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "name": {
-            "type": "string"
-          },
           "groupName": {
-            "type": "string"
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "所属班组",
+            "example": "制冷组"
           },
           "skills": {
-            "type": "string"
-          },
-          "capacity": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "currentLoad": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "onDuty": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "avgScore": {
-            "type": "number"
-          },
-          "experienceYears": {
-            "type": "integer",
-            "format": "int32"
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string",
+            "description": "技能编码，逗号分隔",
+            "example": "AC,ELEC"
           },
           "skillLevel": {
-            "type": "string"
-          },
-          "evaluation": {
-            "type": "string"
-          },
-          "assessmentScore": {
-            "type": "number"
-          },
-          "assessmentTime": {
+            "maxLength": 20,
+            "minLength": 0,
             "type": "string",
-            "format": "date-time"
-          },
-          "createTime": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updateTime": {
-            "type": "string",
-            "format": "date-time"
+            "description": "能力等级 JUNIOR/MIDDLE/SENIOR/EXPERT",
+            "example": "JUNIOR"
           }
-        }
+        },
+        "description": "审核通过请求（可选参数）"
       },
-      "EngineerAssessmentLog": {
+      "ResultTicketAttachment": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "engineerId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "operatorId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "operatorName": {
-            "type": "string"
-          },
-          "skillLevelBefore": {
-            "type": "string"
-          },
-          "skillLevelAfter": {
-            "type": "string"
-          },
-          "assessmentScoreBefore": {
-            "type": "number"
-          },
-          "assessmentScoreAfter": {
-            "type": "number"
-          },
-          "experienceYearsBefore": {
+          "code": {
             "type": "integer",
             "format": "int32"
           },
-          "experienceYearsAfter": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "skillsBefore": {
+          "message": {
             "type": "string"
           },
-          "skillsAfter": {
-            "type": "string"
+          "data": {
+            "$ref": "#/components/schemas/TicketAttachment"
           },
-          "evaluation": {
-            "type": "string"
-          },
-          "changeSummary": {
-            "type": "string"
-          },
-          "createTime": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "EngineerCapacityDTO": {
-        "type": "object",
-        "properties": {
-          "capacity": {
-            "maximum": 50,
-            "minimum": 1,
-            "type": "integer",
-            "description": "可同时处理的工单上限",
-            "format": "int32",
-            "example": 5
-          }
-        },
-        "description": "工程师容量调整"
-      },
-      "EngineerProfileVO": {
-        "type": "object",
-        "properties": {
-          "engineer": {
-            "$ref": "#/components/schemas/Engineer"
-          },
-          "assessments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EngineerAssessmentLog"
-            }
-          },
-          "totalTickets": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "finishedTickets": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "processingTickets": {
+          "timestamp": {
             "type": "integer",
             "format": "int64"
           }
         }
       },
-      "LoginDTO": {
-        "required": [
-          "password",
-          "username"
-        ],
-        "type": "object",
-        "properties": {
-          "username": {
-            "maxLength": 50,
-            "minLength": 4,
-            "type": "string",
-            "description": "用户名",
-            "example": "dispatcher01"
-          },
-          "password": {
-            "maxLength": 32,
-            "minLength": 6,
-            "type": "string",
-            "description": "密码",
-            "example": "Test@1234"
-          }
-        },
-        "description": "登录请求"
-      },
-      "LoginVO": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "description": "JWT 令牌"
-          },
-          "tokenType": {
-            "type": "string",
-            "description": "令牌类型，固定 Bearer"
-          },
-          "expiresIn": {
-            "type": "integer",
-            "description": "有效期（秒）",
-            "format": "int64"
-          },
-          "user": {
-            "$ref": "#/components/schemas/UserInfoVO"
-          }
-        },
-        "description": "登录响应"
-      },
-      "PageQuery": {
-        "type": "object",
-        "properties": {
-          "pageNum": {
-            "minimum": 1,
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageSize": {
-            "maximum": 100,
-            "minimum": 1,
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "PageResultEngineer": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageNum": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "list": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Engineer"
-            }
-          }
-        }
-      },
-      "PageResultTicketCategory": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageNum": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "list": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TicketCategory"
-            }
-          }
-        }
-      },
-      "PageResultTicketListItemVO": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageNum": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "list": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TicketListItemVO"
-            }
-          }
-        }
-      },
-      "PageResultUserManageVO": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageNum": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "list": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/UserManageVO"
-            }
-          }
-        }
-      },
-      "PasswordChangeDTO": {
-        "required": [
-          "newPassword",
-          "oldPassword"
-        ],
-        "type": "object",
-        "properties": {
-          "oldPassword": {
-            "type": "string"
-          },
-          "newPassword": {
-            "maxLength": 32,
-            "minLength": 8,
-            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$",
-            "type": "string",
-            "description": "新密码，至少 8 位且包含字母和数字",
-            "example": "Test@1234"
-          }
-        },
-        "description": "本人修改密码"
-      },
-      "PendingUserVO": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "username": {
-            "type": "string"
-          },
-          "realName": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string"
-          },
-          "dept": {
-            "type": "string"
-          },
-          "roleCode": {
-            "type": "string"
-          },
-          "roleLabel": {
-            "type": "string"
-          },
-          "status": {
-            "type": "integer",
-            "description": "状态：2 待审核",
-            "format": "int32"
-          },
-          "statusLabel": {
-            "type": "string",
-            "description": "状态名称：待审核"
-          },
-          "createTime": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "description": "待审核账号"
-      },
-      "RecordVO": {
+      "TicketAttachment": {
         "type": "object",
         "properties": {
           "id": {
@@ -2949,25 +2596,184 @@
             "type": "integer",
             "format": "int64"
           },
-          "action": {
+          "fileName": {
             "type": "string"
           },
-          "operatorId": {
+          "storedName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "fileSize": {
             "type": "integer",
             "format": "int64"
           },
-          "operatorName": {
-            "type": "string"
+          "uploaderId": {
+            "type": "integer",
+            "format": "int64"
           },
-          "content": {
-            "type": "string"
-          },
-          "createTime": {
+          "uploadTime": {
             "type": "string",
             "format": "date-time"
           }
+        }
+      },
+      "VerifyDTO": {
+        "required": [
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "score": {
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer",
+            "description": "验收评分 1-5，留空则不评分",
+            "format": "int32",
+            "example": 5
+          }
         },
-        "description": "工单处理记录"
+        "description": "验收通过请求"
+      },
+      "RejectDTO": {
+        "required": [
+          "reason",
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "ResultDTO": {
+        "required": [
+          "content",
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "content": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        }
+      },
+      "AssignDTO": {
+        "required": [
+          "engineerId",
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "engineerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "AdoptDTO": {
+        "required": [
+          "engineerId",
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "engineerId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RequestDTO": {
+        "required": [
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        }
+      },
+      "SubmitTicketDTO": {
+        "required": [
+          "categoryId",
+          "description",
+          "location",
+          "requestId",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResultLong": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "RegisterDTO": {
         "required": [
@@ -3022,316 +2828,72 @@
         },
         "description": "注册请求"
       },
-      "RejectDTO": {
+      "PasswordChangeDTO": {
         "required": [
-          "reason",
-          "requestId"
+          "newPassword",
+          "oldPassword"
         ],
         "type": "object",
         "properties": {
-          "requestId": {
+          "oldPassword": {
             "type": "string"
           },
-          "reason": {
-            "maxLength": 255,
-            "minLength": 0,
-            "type": "string"
+          "newPassword": {
+            "maxLength": 32,
+            "minLength": 8,
+            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$",
+            "type": "string",
+            "description": "新密码，至少 8 位且包含字母和数字",
+            "example": "Test@1234"
           }
-        }
+        },
+        "description": "本人修改密码"
       },
-      "RequestDTO": {
+      "LoginDTO": {
         "required": [
-          "requestId"
+          "password",
+          "username"
         ],
         "type": "object",
         "properties": {
-          "requestId": {
-            "type": "string"
+          "username": {
+            "maxLength": 50,
+            "minLength": 4,
+            "type": "string",
+            "description": "用户名",
+            "example": "dispatcher01"
+          },
+          "password": {
+            "maxLength": 32,
+            "minLength": 6,
+            "type": "string",
+            "description": "密码",
+            "example": "Test@1234"
           }
-        }
+        },
+        "description": "登录请求"
       },
-      "ResultAdoptionStatVO": {
+      "LoginVO": {
         "type": "object",
         "properties": {
-          "code": {
+          "token": {
+            "type": "string",
+            "description": "JWT 令牌"
+          },
+          "tokenType": {
+            "type": "string",
+            "description": "令牌类型，固定 Bearer"
+          },
+          "expiresIn": {
             "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/AdoptionStatVO"
-          },
-          "timestamp": {
-            "type": "integer",
+            "description": "有效期（秒）",
             "format": "int64"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserInfoVO"
           }
-        }
-      },
-      "ResultDTO": {
-        "required": [
-          "content",
-          "requestId"
-        ],
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string"
-          },
-          "content": {
-            "maxLength": 500,
-            "minLength": 0,
-            "type": "string"
-          }
-        }
-      },
-      "ResultDurationStatVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/DurationStatVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultEngineer": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/Engineer"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultEngineerProfileVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/EngineerProfileVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListEngineerAssessmentLog": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EngineerAssessmentLog"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListPendingUserVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingUserVO"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListRecordVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecordVO"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListStatusLogVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StatusLogVO"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListSysNotification": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SysNotification"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListSysUserAuditLog": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SysUserAuditLog"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListTicketAttachment": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TicketAttachment"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultListTicketOperation": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "SUBMIT",
-                "AI_SUGGEST",
-                "ADOPT",
-                "REJECT",
-                "ASSIGN",
-                "ACCEPT",
-                "SUBMIT_RESULT",
-                "APPEND_RECORD",
-                "ACCEPTANCE_PASS",
-                "ACCEPTANCE_REJECT",
-                "RECALL",
-                "FORCE_CLOSE"
-              ]
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
+        },
+        "description": "登录响应"
       },
       "ResultLoginVO": {
         "type": "object",
@@ -3352,375 +2914,45 @@
           }
         }
       },
-      "ResultLong": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultMapStringObject": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "object"
-            }
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultPageResultEngineer": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PageResultEngineer"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultPageResultTicketCategory": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PageResultTicketCategory"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultPageResultTicketListItemVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PageResultTicketListItemVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultPageResultUserManageVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PageResultUserManageVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultStatsOverviewVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/StatsOverviewVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultSuggestionDetailVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/SuggestionDetailVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultSuggestionPreviewVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/SuggestionPreviewVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultTicketAttachment": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/TicketAttachment"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultTicketCategory": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/TicketCategory"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultTicketDetailVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/TicketDetailVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultUserInfoVO": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "$ref": "#/components/schemas/UserInfoVO"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "ResultVoid": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "message": {
-            "type": "string"
-          },
-          "data": {
-            "type": "object"
-          },
-          "timestamp": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
-      "StatsOverviewVO": {
-        "type": "object",
-        "properties": {
-          "totalTickets": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "todayNew": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "overdueCount": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "statusCounts": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "integer",
-              "description": "各状态工单数，缺失状态补 0",
-              "format": "int64"
-            },
-            "description": "各状态工单数，缺失状态补 0"
-          }
-        },
-        "description": "统计概览"
-      },
-      "StatusLogVO": {
+      "UserInfoVO": {
         "type": "object",
         "properties": {
           "id": {
             "type": "integer",
+            "description": "用户 id",
             "format": "int64"
           },
-          "ticketId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "fromStatus": {
-            "type": "string"
-          },
-          "toStatus": {
-            "type": "string"
-          },
-          "operatorId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "operatorName": {
-            "type": "string"
-          },
-          "operatorRole": {
-            "type": "string"
-          },
-          "remark": {
-            "type": "string"
-          },
-          "createTime": {
+          "username": {
             "type": "string",
-            "format": "date-time"
+            "description": "用户名"
+          },
+          "realName": {
+            "type": "string",
+            "description": "姓名"
+          },
+          "role": {
+            "type": "string",
+            "description": "角色编码：REPORTER / ENGINEER / DISPATCHER"
+          },
+          "roleLabel": {
+            "type": "string",
+            "description": "角色名称"
+          },
+          "dept": {
+            "type": "string",
+            "description": "部门"
+          },
+          "status": {
+            "type": "integer",
+            "description": "账号状态：1 启用，0 禁用，2 待审核",
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": "string",
+            "description": "账号状态名称"
           }
         },
-        "description": "工单状态变更日志"
-      },
-      "SubmitTicketDTO": {
-        "required": [
-          "categoryId",
-          "description",
-          "location",
-          "requestId",
-          "title"
-        ],
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string"
-          },
-          "title": {
-            "maxLength": 100,
-            "minLength": 0,
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "location": {
-            "maxLength": 100,
-            "minLength": 0,
-            "type": "string"
-          },
-          "categoryId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "priority": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
+        "description": "当前登录用户信息"
       },
       "SuggestPreviewDTO": {
         "required": [
@@ -3744,46 +2976,24 @@
         },
         "description": "建议预览请求"
       },
-      "SuggestionBriefVO": {
+      "ResultSuggestionPreviewVO": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "suggestedCategoryId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "suggestedCategoryName": {
-            "type": "string"
-          },
-          "suggestedEngineerId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "suggestedEngineerName": {
-            "type": "string"
-          },
-          "confidence": {
-            "type": "number"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "adopted": {
+          "code": {
             "type": "integer",
             "format": "int32"
           },
-          "rejectReason": {
+          "message": {
             "type": "string"
           },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
+          "data": {
+            "$ref": "#/components/schemas/SuggestionPreviewVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
           }
-        },
-        "description": "工单详情中的最新建议摘要"
+        }
       },
       "SuggestionCandidateVO": {
         "type": "object",
@@ -3843,60 +3053,6 @@
         },
         "description": "候选工程师评分明细"
       },
-      "SuggestionDetailVO": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "ticketId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "suggestedCategoryId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "suggestedCategoryName": {
-            "type": "string"
-          },
-          "suggestedEngineerId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "suggestedEngineerName": {
-            "type": "string"
-          },
-          "confidence": {
-            "type": "number"
-          },
-          "lowConfidence": {
-            "type": "boolean"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "adopted": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "rejectReason": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "candidates": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SuggestionCandidateVO"
-            }
-          }
-        },
-        "description": "最新建议与候选工程师评分"
-      },
       "SuggestionPreviewVO": {
         "type": "object",
         "properties": {
@@ -3944,37 +3100,177 @@
         },
         "description": "建议预览结果"
       },
-      "SysNotification": {
+      "PageResultUserManageVO": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserManageVO"
+            }
+          }
+        }
+      },
+      "ResultPageResultUserManageVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultUserManageVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "UserManageVO": {
         "type": "object",
         "properties": {
           "id": {
             "type": "integer",
             "format": "int64"
           },
-          "userId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "type": {
+          "username": {
             "type": "string"
           },
-          "title": {
+          "realName": {
             "type": "string"
           },
-          "content": {
+          "phone": {
             "type": "string"
           },
-          "ticketId": {
-            "type": "integer",
-            "format": "int64"
+          "dept": {
+            "type": "string"
           },
-          "isRead": {
+          "roleCode": {
+            "type": "string"
+          },
+          "roleLabel": {
+            "type": "string"
+          },
+          "status": {
             "type": "integer",
             "format": "int32"
+          },
+          "statusLabel": {
+            "type": "string"
+          },
+          "hasEngineerProfile": {
+            "type": "boolean",
+            "description": "是否有工程师档案"
           },
           "createTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "updateTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "账号管理列表项（不含密码）"
+      },
+      "PendingUserVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          },
+          "realName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "dept": {
+            "type": "string"
+          },
+          "roleCode": {
+            "type": "string"
+          },
+          "roleLabel": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "description": "状态：2 待审核",
+            "format": "int32"
+          },
+          "statusLabel": {
+            "type": "string",
+            "description": "状态名称：待审核"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "待审核账号"
+      },
+      "ResultListPendingUserVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingUserVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListSysUserAuditLog": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SysUserAuditLog"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -4011,7 +3307,123 @@
           }
         }
       },
-      "TicketAttachment": {
+      "PageResultTicketListItemVO": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketListItemVO"
+            }
+          }
+        }
+      },
+      "ResultPageResultTicketListItemVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultTicketListItemVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TicketListItemVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reporterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reporterName": {
+            "type": "string"
+          },
+          "assigneeId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assigneeName": {
+            "type": "string"
+          },
+          "submitTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "工单列表项"
+      },
+      "ResultListTicketAttachment": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketAttachment"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RecordVO": {
         "type": "object",
         "properties": {
           "id": {
@@ -4022,65 +3434,122 @@
             "type": "integer",
             "format": "int64"
           },
-          "fileName": {
+          "action": {
             "type": "string"
           },
-          "storedName": {
-            "type": "string"
-          },
-          "contentType": {
-            "type": "string"
-          },
-          "fileSize": {
+          "operatorId": {
             "type": "integer",
             "format": "int64"
           },
-          "uploaderId": {
-            "type": "integer",
-            "format": "int64"
+          "operatorName": {
+            "type": "string"
           },
-          "uploadTime": {
+          "content": {
+            "type": "string"
+          },
+          "createTime": {
             "type": "string",
             "format": "date-time"
           }
+        },
+        "description": "工单处理记录"
+      },
+      "ResultTicketDetailVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketDetailVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
         }
       },
-      "TicketCategory": {
+      "StatusLogVO": {
         "type": "object",
         "properties": {
           "id": {
             "type": "integer",
             "format": "int64"
           },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "defaultGroup": {
-            "type": "string"
-          },
-          "slaHours": {
+          "ticketId": {
             "type": "integer",
-            "format": "int32"
+            "format": "int64"
           },
-          "keywords": {
+          "fromStatus": {
             "type": "string"
           },
-          "sortNo": {
-            "type": "integer",
-            "format": "int32"
+          "toStatus": {
+            "type": "string"
           },
-          "enabled": {
+          "operatorId": {
             "type": "integer",
-            "format": "int32"
+            "format": "int64"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "operatorRole": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
           },
           "createTime": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "description": "工单状态变更日志"
+      },
+      "SuggestionBriefVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suggestedCategoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suggestedCategoryName": {
+            "type": "string"
+          },
+          "suggestedEngineerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suggestedEngineerName": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "adopted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejectReason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "工单详情中的最新建议摘要"
       },
       "TicketDetailVO": {
         "type": "object",
@@ -4191,19 +3660,208 @@
         },
         "description": "工单联表详情"
       },
-      "TicketListItemVO": {
+      "ResultSuggestionDetailVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SuggestionDetailVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SuggestionDetailVO": {
         "type": "object",
         "properties": {
           "id": {
             "type": "integer",
             "format": "int64"
           },
-          "ticketNo": {
+          "ticketId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suggestedCategoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suggestedCategoryName": {
             "type": "string"
           },
-          "title": {
+          "suggestedEngineerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "suggestedEngineerName": {
             "type": "string"
           },
+          "confidence": {
+            "type": "number"
+          },
+          "lowConfidence": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "adopted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejectReason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionCandidateVO"
+            }
+          }
+        },
+        "description": "最新建议与候选工程师评分"
+      },
+      "ResultListStatusLogVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusLogVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListRecordVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListTicketOperation": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SUBMIT",
+                "AI_SUGGEST",
+                "ADOPT",
+                "REJECT",
+                "ASSIGN",
+                "ACCEPT",
+                "SUBMIT_RESULT",
+                "APPEND_RECORD",
+                "ACCEPTANCE_PASS",
+                "ACCEPTANCE_REJECT",
+                "RECALL",
+                "FORCE_CLOSE"
+              ]
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultStatsOverviewVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/StatsOverviewVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StatsOverviewVO": {
+        "type": "object",
+        "properties": {
+          "totalTickets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "todayNew": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "overdueCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "statusCounts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "description": "各状态工单数，缺失状态补 0",
+              "format": "int64"
+            },
+            "description": "各状态工单数，缺失状态补 0"
+          }
+        },
+        "description": "统计概览"
+      },
+      "DurationGroupVO": {
+        "type": "object",
+        "properties": {
           "categoryId": {
             "type": "integer",
             "format": "int64"
@@ -4211,143 +3869,285 @@
           "categoryName": {
             "type": "string"
           },
-          "priority": {
+          "closedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avgMinutes": {
+            "type": "number"
+          }
+        },
+        "description": "按分类统计的平均处理时长"
+      },
+      "DurationStatVO": {
+        "type": "object",
+        "properties": {
+          "closedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avgMinutes": {
+            "type": "number"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DurationGroupVO"
+            }
+          }
+        },
+        "description": "平均处理时长统计"
+      },
+      "ResultDurationStatVO": {
+        "type": "object",
+        "properties": {
+          "code": {
             "type": "integer",
             "format": "int32"
           },
-          "status": {
+          "message": {
             "type": "string"
           },
-          "reporterId": {
+          "data": {
+            "$ref": "#/components/schemas/DurationStatVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdoptionGroupVO": {
+        "type": "object",
+        "properties": {
+          "categoryId": {
             "type": "integer",
             "format": "int64"
           },
-          "reporterName": {
+          "categoryName": {
             "type": "string"
           },
-          "assigneeId": {
+          "totalCount": {
             "type": "integer",
             "format": "int64"
           },
-          "assigneeName": {
+          "adoptedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "adoptionRate": {
+            "type": "number"
+          },
+          "rejectedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rejectionRate": {
+            "type": "number"
+          }
+        },
+        "description": "按分类统计的建议采纳率与驳回率"
+      },
+      "AdoptionStatVO": {
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "description": "全局建议总数：包含空建议占位行",
+            "format": "int64"
+          },
+          "adoptedCount": {
+            "type": "integer",
+            "description": "全局采纳数",
+            "format": "int64"
+          },
+          "adoptionRate": {
+            "type": "number",
+            "description": "全局采纳率（百分比，两位小数）"
+          },
+          "rejectedCount": {
+            "type": "integer",
+            "description": "全局未采纳（驳回）建议数",
+            "format": "int64"
+          },
+          "rejectionRate": {
+            "type": "number",
+            "description": "全局建议驳回率（百分比，两位小数）"
+          },
+          "groups": {
+            "type": "array",
+            "description": "按建议分类分组；空建议不归入任何分类",
+            "items": {
+              "$ref": "#/components/schemas/AdoptionGroupVO"
+            }
+          }
+        },
+        "description": "建议采纳率统计"
+      },
+      "ResultAdoptionStatVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
             "type": "string"
           },
-          "submitTime": {
-            "type": "string",
-            "format": "date-time"
+          "data": {
+            "$ref": "#/components/schemas/AdoptionStatVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultListSysNotification": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SysNotification"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SysNotification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "ticketId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isRead": {
+            "type": "integer",
+            "format": "int32"
           },
           "createTime": {
             "type": "string",
             "format": "date-time"
           }
-        },
-        "description": "工单列表项"
+        }
       },
-      "UserInfoVO": {
+      "ResultMapStringObject": {
         "type": "object",
         "properties": {
-          "id": {
+          "code": {
             "type": "integer",
-            "description": "用户 id",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageQuery": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "minimum": 1,
+            "type": "integer",
             "format": "int64"
           },
-          "username": {
-            "type": "string",
-            "description": "用户名"
-          },
-          "realName": {
-            "type": "string",
-            "description": "姓名"
-          },
-          "role": {
-            "type": "string",
-            "description": "角色编码：REPORTER / ENGINEER / DISPATCHER"
-          },
-          "roleLabel": {
-            "type": "string",
-            "description": "角色名称"
-          },
-          "dept": {
-            "type": "string",
-            "description": "部门"
-          },
-          "status": {
+          "pageSize": {
+            "maximum": 100,
+            "minimum": 1,
             "type": "integer",
-            "description": "账号状态：1 启用，0 禁用，2 待审核",
-            "format": "int32"
-          },
-          "statusLabel": {
-            "type": "string",
-            "description": "账号状态名称"
+            "format": "int64"
           }
-        },
-        "description": "当前登录用户信息"
+        }
       },
-      "UserManageDTO": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "integer",
-            "description": "状态：1 启用，0 禁用（待审核账号请走审核接口）",
-            "format": "int32"
-          },
-          "roleCode": {
-            "pattern": "REPORTER|ENGINEER|DISPATCHER",
-            "type": "string",
-            "description": "角色：REPORTER / ENGINEER / DISPATCHER"
-          },
-          "newPassword": {
-            "maxLength": 32,
-            "minLength": 8,
-            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$",
-            "type": "string",
-            "description": "重置后的新密码，留空表示不重置",
-            "example": "Test@1234"
-          },
-          "reason": {
-            "maxLength": 200,
-            "minLength": 0,
-            "type": "string",
-            "description": "操作备注，写入留痕"
-          }
-        },
-        "description": "账号管理请求"
-      },
-      "UserManageVO": {
+      "Engineer": {
         "type": "object",
         "properties": {
           "id": {
             "type": "integer",
             "format": "int64"
           },
-          "username": {
+          "userId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
             "type": "string"
           },
-          "realName": {
+          "groupName": {
             "type": "string"
           },
-          "phone": {
+          "skills": {
             "type": "string"
           },
-          "dept": {
-            "type": "string"
-          },
-          "roleCode": {
-            "type": "string"
-          },
-          "roleLabel": {
-            "type": "string"
-          },
-          "status": {
+          "capacity": {
             "type": "integer",
             "format": "int32"
           },
-          "statusLabel": {
+          "currentLoad": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "onDuty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avgScore": {
+            "type": "number"
+          },
+          "experienceYears": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skillLevel": {
             "type": "string"
           },
-          "hasEngineerProfile": {
-            "type": "boolean",
-            "description": "是否有工程师档案"
+          "evaluation": {
+            "type": "string"
+          },
+          "assessmentScore": {
+            "type": "number"
+          },
+          "assessmentTime": {
+            "type": "string",
+            "format": "date-time"
           },
           "createTime": {
             "type": "string",
@@ -4357,28 +4157,308 @@
             "type": "string",
             "format": "date-time"
           }
-        },
-        "description": "账号管理列表项（不含密码）"
+        }
       },
-      "VerifyDTO": {
-        "required": [
-          "requestId"
-        ],
+      "PageResultEngineer": {
         "type": "object",
         "properties": {
-          "requestId": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Engineer"
+            }
+          }
+        }
+      },
+      "ResultPageResultEngineer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
             "type": "string"
           },
-          "score": {
-            "maximum": 5,
-            "minimum": 1,
+          "data": {
+            "$ref": "#/components/schemas/PageResultEngineer"
+          },
+          "timestamp": {
             "type": "integer",
-            "description": "验收评分 1-5，留空则不评分",
-            "format": "int32",
-            "example": 5
+            "format": "int64"
           }
-        },
-        "description": "验收通过请求"
+        }
+      },
+      "ResultEngineer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Engineer"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EngineerAssessmentLog": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "engineerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "operatorName": {
+            "type": "string"
+          },
+          "skillLevelBefore": {
+            "type": "string"
+          },
+          "skillLevelAfter": {
+            "type": "string"
+          },
+          "assessmentScoreBefore": {
+            "type": "number"
+          },
+          "assessmentScoreAfter": {
+            "type": "number"
+          },
+          "experienceYearsBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "experienceYearsAfter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skillsBefore": {
+            "type": "string"
+          },
+          "skillsAfter": {
+            "type": "string"
+          },
+          "evaluation": {
+            "type": "string"
+          },
+          "changeSummary": {
+            "type": "string"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResultListEngineerAssessmentLog": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineerAssessmentLog"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "EngineerProfileVO": {
+        "type": "object",
+        "properties": {
+          "engineer": {
+            "$ref": "#/components/schemas/Engineer"
+          },
+          "assessments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineerAssessmentLog"
+            }
+          },
+          "totalTickets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finishedTickets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "processingTickets": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultEngineerProfileVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/EngineerProfileVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResultTicketCategory": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketCategory"
+            }
+          }
+        }
+      },
+      "ResultPageResultTicketCategory": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultTicketCategory"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TicketCategory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultGroup": {
+            "type": "string"
+          },
+          "slaHours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keywords": {
+            "type": "string"
+          },
+          "sortNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResultTicketCategory": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketCategory"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ResultUserInfoVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UserInfoVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       }
     },
     "securitySchemes": {

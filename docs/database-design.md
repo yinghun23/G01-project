@@ -34,14 +34,25 @@
 
 ```mermaid
 erDiagram
-    sys_user          ||--o{ ticket            : "提交 / 被派"
-    ticket_category   ||--o{ ticket            : "分类"
-    sys_user          ||--o| engineer          : "账号对应"
+    sys_user          ||--o{ ticket            : "提交人 reporter_id"
+    sys_user          ||--o{ ticket            : "处理人 assignee_id（可空）"
+    ticket_category   ||--o{ ticket            : "归属分类"
+    sys_user          ||--o| engineer          : "工程师档案"
+    engineer          ||--o{ engineer_assessment_log : "评估留痕"
+    sys_user          ||--o{ engineer_assessment_log : "操作人（逻辑）"
     ticket            ||--o{ ticket_record     : "处理记录"
+    sys_user          ||--o{ ticket_record     : "操作人"
     ticket            ||--o{ ticket_status_log : "状态日志"
-    ticket            ||--o{ ai_suggestion     : "产生建议"
-    engineer          ||--o{ ai_suggestion     : "被建议"
-    engineer          ||--o{ engineer_assessment_log : "能力评估留痕"
+    sys_user          ||--o{ ticket_status_log : "操作人"
+    ticket            ||--o{ ai_suggestion     : "分派建议"
+    ticket_category   ||--o{ ai_suggestion     : "建议分类"
+    engineer          ||--o{ ai_suggestion     : "建议工程师"
+    %% 以下为逻辑引用（schema 未建物理外键）
+    sys_user          ||--o{ sys_user_audit_log : "被审核用户/审核人（逻辑）"
+    ticket            ||--o{ ticket_attachment : "附件（逻辑）"
+    sys_user          ||--o{ ticket_attachment : "上传人（逻辑）"
+    sys_user          ||--o{ sys_notification  : "接收人（逻辑）"
+    ticket            ||--o{ sys_notification  : "关联工单（可空，逻辑）"
 ```
 
 ### 2.1 关系说明
@@ -54,10 +65,18 @@ erDiagram
 | `ticket` → `ticket_record` | 1 : N | 每张工单多条处理记录 |
 | `ticket` → `ticket_status_log` | 1 : N | 每次状态流转一条日志，只增不改 |
 | `ticket` → `ai_suggestion` | 1 : N | 一张工单可有多条建议（驳回后重新生成时），常规情况一条 |
+| `ticket_category` → `ai_suggestion` | 1 : N | 建议分类为可空外键，指向 `ticket_category(id)` |
 | `engineer` → `ai_suggestion` | 1 : N | 一条建议推荐一名工程师 |
 | `engineer` → `engineer_assessment_log` | 1 : N | 每次调整能力等级/评分/从业年限/技能/评语写一条留痕，只增不改 |
+| `sys_user` → `engineer_assessment_log` | 1 : N | `operator_id` 逻辑引用操作人，未建物理外键 |
+| `sys_user` → `ticket_record` / `ticket_status_log` | 1 : N | `operator_id` 外键引用操作人 |
+| `sys_user` → `sys_user_audit_log` | 1 : N | `user_id` 为被审核用户、`operator_id` 为审核人，二者均为逻辑引用 |
+| `ticket` → `ticket_attachment` | 1 : N | 一张工单可上传多份附件，逻辑引用 `ticket_id` |
+| `sys_user` → `ticket_attachment` | 1 : N | `uploader_id` 逻辑引用上传人 |
+| `sys_user` → `sys_notification` | 1 : N | `user_id` 逻辑引用接收人 |
+| `ticket` → `sys_notification` | 1 : N（可空） | `ticket_id` 仅在有工单上下文时填写，逻辑引用 |
 
-> `ticket_record.operator_id` 与 `ticket_status_log.operator_id` 同样外键引用 `sys_user(id)`，图中省略连线以免交叉。
+> 当前 ER 图包含 11 张表（核心 8 张 + 扩展 3 张）；物理外键 12 条，逻辑引用 7 处。逻辑引用在 schema 中不建物理外键，避免审计记录或附件被主数据删除牵连。
 
 ---
 
@@ -73,8 +92,11 @@ erDiagram
 | 6 | `ticket_record` | 处理记录 | 十万级 | 人工动作留痕 |
 | 7 | `ticket_status_log` | 状态变更日志 | 十万级 | 状态流转审计 |
 | 8 | `ai_suggestion` | 建议留痕 | 万级 | 建议内容、置信度、是否采纳 |
+| 9 | `sys_user_audit_log` | 账号审核留痕 | 万级 | 注册审核与账号变更记录 |
+| 10 | `ticket_attachment` | 工单附件 | 万级 | 工单文件元数据与存储名 |
+| 11 | `sys_notification` | 站内通知 | 十万级 | 站内消息、未读状态与关联工单 |
 
-8 张表覆盖课程要求的五类：用户表、主数据表、业务单据表、处理记录表、状态变更日志表，另加建议留痕（`ai_suggestion`）与能力评估留痕（`engineer_assessment_log`）两张扩展表。
+11 张表覆盖课程要求的五类基础表（用户、主数据、业务单据、处理记录、状态变更日志），并包含建议留痕（`ai_suggestion`）、能力评估留痕（`engineer_assessment_log`）、账号审核留痕（`sys_user_audit_log`）、工单附件（`ticket_attachment`）和站内通知（`sys_notification`）五张扩展表。
 
 ---
 
@@ -245,6 +267,51 @@ erDiagram
 
 > 采纳率统计直接走 `idx_adopted` 做覆盖扫描，不碰主表。
 
+### 4.9 `sys_user_audit_log` 账号审核留痕
+
+| 字段 | 类型 | 空 | 默认 | 键 | 说明 |
+|---|---|---|---|---|---|
+| `id` | bigint unsigned | N | 自增 | PK | 主键 |
+| `user_id` | bigint unsigned | N | — | IDX | 被审核用户 `sys_user.id`（逻辑关联） |
+| `username` | varchar(50) | N | — | | 被审核用户名快照 |
+| `operator_id` | bigint unsigned | N | — | | 审核人 `sys_user.id`（逻辑关联） |
+| `operator_name` | varchar(50) | N | — | | 审核人姓名快照 |
+| `action` | varchar(20) | N | — | | `APPROVE` 通过 / `REJECT` 拒绝 |
+| `reason` | varchar(255) | Y | NULL | | 拒绝原因或备注 |
+| `create_time` | datetime | N | CURRENT_TIMESTAMP | | 审核时间 |
+
+索引：`idx_user_id(user_id)`。该表只增不改，用于追溯注册审核和账号变更。
+
+### 4.10 `ticket_attachment` 工单附件
+
+| 字段 | 类型 | 空 | 默认 | 键 | 说明 |
+|---|---|---|---|---|---|
+| `id` | bigint unsigned | N | 自增 | PK | 主键 |
+| `ticket_id` | bigint unsigned | N | — | IDX | 所属工单（逻辑关联） |
+| `file_name` | varchar(255) | N | — | | 原始文件名 |
+| `stored_name` | varchar(255) | N | — | | 磁盘存储名（UUID） |
+| `content_type` | varchar(100) | Y | NULL | | MIME 类型 |
+| `file_size` | bigint | N | 0 | | 文件字节数（单文件不超过 10MB） |
+| `uploader_id` | bigint unsigned | N | — | | 上传人 `sys_user.id` |
+| `upload_time` | datetime | N | CURRENT_TIMESTAMP | | 上传时间 |
+
+索引：`idx_ticket_id(ticket_id)`。文件本体保存在 `UPLOAD_DIR` 指定的本地目录，数据库只存元数据。
+
+### 4.11 `sys_notification` 站内通知
+
+| 字段 | 类型 | 空 | 默认 | 键 | 说明 |
+|---|---|---|---|---|---|
+| `id` | bigint unsigned | N | 自增 | PK | 主键 |
+| `user_id` | bigint unsigned | N | — | IDX | 接收人 `sys_user.id` |
+| `type` | varchar(30) | N | — | | 事件类型，如 `TASK_ASSIGNED`、`OVERDUE` |
+| `title` | varchar(100) | N | — | | 消息标题 |
+| `content` | varchar(500) | Y | NULL | | 消息内容 |
+| `ticket_id` | bigint unsigned | Y | NULL | IDX | 关联工单，可空 |
+| `is_read` | tinyint | N | 0 | IDX | 1 已读，0 未读 |
+| `create_time` | datetime | N | CURRENT_TIMESTAMP | | 创建时间 |
+
+索引：`idx_user_read(user_id, is_read)`、`idx_ticket_type(ticket_id, type)`。
+
 ---
 
 ## 5. 索引设计说明
@@ -260,6 +327,10 @@ erDiagram
 | 从表 `idx_ticket_time` | 联合 | 详情页按时间线展示，`ticket_id` 定位 + `create_time` 排序，一次索引扫描完成 |
 | `engineer.idx_duty_load` | 联合 | 候选池筛选条件是「在岗 且 未满」，两列正好命中 |
 | `engineer_assessment_log.idx_engineer_time` | 联合 | 按工程师查评估时间线，一次索引扫描完成 |
+| `sys_user_audit_log.idx_user_id` | 普通 | 按被审核用户查审核留痕 |
+| `ticket_attachment.idx_ticket_id` | 普通 | 按工单查附件列表 |
+| `sys_notification.idx_user_read` | 联合 | 按接收人查消息和未读数 |
+| `sys_notification.idx_ticket_type` | 联合 | 按工单和事件类型去重/查预警 |
 
 反例说明（答辩可讲）：不给 `description`、`reason` 这类长文本建索引，没意义还拖慢写入；不给低基数的 `priority` 单独建索引，选择性太差，MySQL 优化器多半也不会用。
 
@@ -278,6 +349,8 @@ erDiagram
 | `engineer_assessment_log.engineer_id` | `engineer.id` | RESTRICT | 评估留痕不能脱离工程师档案 |
 
 统一 `ON UPDATE CASCADE`：主键是自增，实际不会变，写上是为了语义完整。
+
+3.0 新增的 `sys_user_audit_log`、`ticket_attachment`、`sys_notification` 三张扩展表在 schema 中不建物理外键，使用逻辑关联（`user_id` / `operator_id` / `ticket_id` / `uploader_id`）；这样做便于审计表保留历史快照，避免用户或工单删除时牵连审计记录。
 
 ---
 
@@ -318,6 +391,7 @@ erDiagram
 | `ticket_status_log` | 6 万 | ~150 B | ~9 MB |
 | `ai_suggestion` | 1 万 | ~300 B | ~3 MB |
 | `engineer_assessment_log` | 1 万 | ~300 B | ~3 MB |
+| `sys_user_audit_log` / `ticket_attachment` / `sys_notification` | 按业务量增长 | — | 暂估 < 10 MB |
 | 其他 | — | — | < 1 MB |
 
 含索引总容量约 50 MB/年，单机 MySQL 完全够用，不需要分库分表——这也是"不引入课外技术"的依据之一。
@@ -326,7 +400,7 @@ erDiagram
 
 ## 9. 初始化数据规划（`seed.sql`）
 
-要求每张主要表不少于 10 条，实际规划如下，且刻意覆盖各种状态，保证演示时不缺素材：
+8 张基础表每张不少于 10 条，3 张扩展表初始为空、由运行时操作产生数据；实际规划如下，且刻意覆盖各种状态，保证演示时不缺素材：
 
 | 表 | 条数 | 覆盖场景 |
 |---|---|---|
@@ -338,6 +412,9 @@ erDiagram
 | `ticket_record` | 52 | 每张工单 2–4 条，含提交、派单、驳回、返工、关闭等记录 |
 | `ticket_status_log` | 78 | 完整时间线，含驳回、返工、回收、关闭等流转 |
 | `ai_suggestion` | 15 | 11 条采纳、3 条驳回（带原因）、1 条空建议（引擎降级场景） |
+| `sys_user_audit_log` | 0 | 运行时注册审核、账号变更产生 |
+| `ticket_attachment` | 0 | 运行时上传报修附件或处理结果图片产生 |
+| `sys_notification` | 0 | 运行时派单、审核、超时预警等事件产生 |
 
 统计数据可直接由这批数据算出，`business-flow-record.md` 中的统计截图与之一致。
 

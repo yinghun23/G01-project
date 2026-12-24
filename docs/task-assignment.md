@@ -1,5 +1,7 @@
 # 小组任务交接单（G01 · T09 智能工单分派助手）
 
+> 本文件保留项目初期的分工、分支与交接约定，属于研发过程记录。当前最终实现与统计口径以 `README.md`、`docs/requirements.md`、`docs/database-design.md` 和代码为准。
+
 ## 共同约定
 
 - 仓库：`https://github.com/yinghun23/G01-project`
@@ -32,13 +34,13 @@
 |---|---|
 | 分支 | `feature/ticket` |
 | 包 | `com.g01.ticket.modules.ticket` |
-| 类 | `TicketStatus`、`TicketOperation`、`TicketStateMachine`、`IllegalTransitionException`、`TicketServiceImpl`、`TicketController`、相关 Entity / Mapper / DTO |
+| 类 | `TicketStatus`、`TicketOperation`、`TicketStateMachine`、`IllegalTransitionException`、`TicketWriteService`、`TicketWriteController`、`TicketWriteFacadeImpl`、`TicketWriteStore`、`MyBatisTicketWriteStore`、相关 Entity / Mapper / DTO |
 | 状态模型 | 5 态：`SUBMITTED` → `AI_SUGGESTED` → `ASSIGNED` → `PROCESSING` → `CLOSED`（以 B 已上传的状态机为准，A 的文档已同步） |
 | 角色 | 必须用 A 的 `RoleCode`，删除自建的 `TicketRole`（ADMIN 并入 DISPATCHER） |
-| 接口 | 提交、采纳建议、驳回建议、人工派单、接单、提交处理结果、验收、强制关闭、追加处理记录（约 9 个写接口） |
+| 接口 | 当前 13 个写流程操作：提交、采纳建议、驳回建议、人工派单、接单、提交处理结果、验收、返工、强制关闭、追加处理记录、回收、可用操作查询与编辑工单 |
 | 表 | `ticket`、`ticket_record`、`ticket_status_log` |
 | 必做 | 状态日志每次流转一条；非法流转抛 400；乐观锁；`request_id` 幂等；多表写入用 `@Transactional` |
-| 当前问题 | 已上传的 5 个文件在 `backend/工单状态机/`，**位置和包名都不对**，需要移入源码目录并改包名后重新提交 |
+| 当前状态 | 早期误放的状态机文件已在 main 撤销；后续按正确包名重新提交并合并，当前代码位于 `modules/ticket/write` |
 
 ## C：建议引擎 + 查询统计 + 数据
 
@@ -49,7 +51,7 @@
 | 类 | `DispatchAdvisor` 实现、`AiSuggestion` 相关、`TicketQueryController`、`TicketDetailVO`、`TicketMapper.xml`、`StatsMapper.xml` |
 | 接口 | 工单分页（多条件）、详情（联表 VO）、我的工单、状态日志、处理记录、建议预览、建议查询、统计 3 个（约 10 个） |
 | 表 | `ai_suggestion`（读/写建议）、全部 `seed.sql` 业务数据 |
-| 必做 | 采纳率/平均处理时长/驳回率 3 条 SQL（`GROUP BY`）；详情用一条 join，禁止 N+1；seed 覆盖全部 8 张表且每张 ≥10 条 |
+| 必做 | 采纳率/平均处理时长/驳回率 3 条 SQL（`GROUP BY`）；详情用一条 join，禁止 N+1；seed 覆盖 8 张基础表且每张 ≥10 条，3 张 3.0 扩展表由运行时产生数据 |
 | 云数据库 | 实例已建好，由 C 维护；连接信息只在群里，不写入仓库；验收标准：三人可连，分类表 10 行 |
 
 ## 时间线

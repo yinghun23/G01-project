@@ -1,14 +1,16 @@
 # C 接口测试集合（补充）
 
+> 本文件保留 C 分支阶段说明；当前提交与全量回归以 `docs/api-test/README.md` 和 `G01-ALL-API.postman_collection.json` 为准。
+
 ## 文件
 
 | 文件 | 说明 |
 |---|---|
-| `G01-C-API.postman_collection.json` | Postman / Apifox 可导入，20 个请求，覆盖 C 的 10 个接口及角色越权、分页、校验与边界场景 |
+| `G01-C-API.postman_collection.json` | Postman / Apifox 可导入，当前 25 个请求，覆盖查询、统计、建议引擎及角色越权、分页、校验与边界场景 |
 
 ## 导入与运行
 
-1. 启动 `feature/ai-stats` 后端并确认数据库可用（`GET /api/health` 返回 `db=UP`）
+1. 启动当前 main 后端并确认数据库可用（`GET /api/health` 返回 `db=UP`）
 2. 导入集合，将集合变量 `baseUrl` 改为服务地址（默认 `http://localhost:8080`）
 3. 顺序执行：先执行 01–03 三个登录请求（会写入 `dispatcherToken`、`engineerToken`、`reporterToken`），再执行后续请求
 4. 使用 Collection Runner 运行，查看断言结果
@@ -28,5 +30,5 @@
 ## 结果记录
 
 - 运行环境：JDK 21 + Spring Boot 3.3.5 + 腾讯云 MySQL 8.0.30
-- 实测：已对照运行中的服务逐项核对集合断言（含 73.33% / 26.67%、平均 211.22 分钟、11 条采纳），全部通过
-- Postman Collection Runner 截图待补
+- 历史实测：C 分支阶段已对照运行中的服务逐项核对集合断言（含 73.33% / 26.67%、平均 211.22 分钟、11 条采纳）；当前全量回归另见 `docs/api-test/README.md`
+- 集合说明与结果以 `docs/api-test/README.md` 为最终口径

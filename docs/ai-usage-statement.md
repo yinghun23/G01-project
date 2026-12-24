@@ -1,26 +1,28 @@
 # AI 使用说明
 
 > 课程允许使用课程资料、公开文档和 AI 工具，但要求如实说明，并能解释自己提交的每一处代码。本文件按实际使用情况填写。
+> 最近同步：2026-12-24。
 
 ## 1. 使用的工具
 
 | 工具 | 用途 | 使用人 |
 |---|---|---|
-| AI 编程助手（对话式，DeepSeek 模型） | 需求分析、数据库设计文档初稿；后端框架与业务代码初稿；Postman 集合初稿；Word 排版；合并后的联调与 Bug 修复；静态演示前端；OpenAPI 导出；贡献表核对 | 全体成员（熊浩珺、袁烽、唐睿） |
+| AI 编程助手（对话式，DeepSeek 模型） | 需求分析、数据库设计文档初稿；后端框架与业务代码初稿；Postman 集合初稿；Word/PPT 排版；合并后的联调与 Bug 修复；Vue3 前端与答辩前功能优化；OpenAPI 导出；贡献表核对 | 全体成员（熊浩珺、袁烽、唐睿） |
 
 ## 2. 分模块说明
 
 | 模块 | AI 参与情况 | 人工做了什么 |
 |---|---|---|
 | 需求分析（`docs/requirements.md`） | AI 生成初稿，包括角色、功能、状态机、验收标准 | 熊浩珺逐条对照任务书和评分要求调整；状态机最终采用 5 状态模型，文档据此修订 |
-| 数据库设计（`docs/database-design.md`、`database/schema.sql`、`database/seed.sql`） | AI 生成表结构、索引与 ER 图初稿；后续回收/能力评估功能加入 `engineer_assessment_log` 和 `engineer` 新字段；AI 协助修 `schema.sql` 漏 DROP 新表、补 10 条评估留痕 seed | 熊浩珺审阅字段、索引、外键，在云库反复执行 `schema.sql` + `seed.sql` 验证可重复执行、8 张表行数达标 |
+| 数据库设计（`docs/database-design.md`、`database/schema.sql`、`database/seed.sql`） | AI 生成表结构、索引与 ER 图初稿；后续回收/能力评估功能加入 `engineer_assessment_log` 和 `engineer` 新字段；3.0 增加 `sys_user_audit_log`、`ticket_attachment`、`sys_notification` 三张扩展表；AI 协助修 `schema.sql` 漏 DROP 新表、补评估留痕 seed | 熊浩珺审阅字段、索引、外键，在云库反复执行 `schema.sql` + `seed.sql` 验证可重复执行、11 张表结构与数据达标 |
 | 后端框架（A 部分：`common`/`config`/`security`/`modules/auth`/`modules/master`/`modules/system`） | AI 生成代码初稿 | 熊浩珺在 IDEA 中编译、启动，用 Apifox 实测登录、注册、401/403、分类、工程师、健康检查等接口；能解释 JWT、拦截器、角色校验、全局异常的实现 |
 | 工单写流程（B 部分：`modules/ticket/write`） | 状态机、写流程、持久化代码由袁烽提交（Git 作者 Duke721）；他用 AI 辅助编写和调试工单状态机、写流程代码，并补充单元测试。合并后熊浩珺在 AI 协助下做了联调修复：数据归属校验（`8a80d20`）、提交幂等/工程师负载/T1、T8、T10 处理记录缺行（`05f9b6f`）、派单/采纳在岗与容量校验（`256ed17`）、请求方法与参数类型异常返回 400（`7356a87`），并补充了对应 JUnit 测试 | 袁烽负责 B 模块设计与提交，并核对 AI 辅助产生的代码；熊浩珺在 Apifox 实测重复提交、负载增减、处理记录、满载/离岗/不存在工程师、越权与角色限制等场景 |
 | 查询统计与建议引擎（C 部分：`modules/ai`、`modules/stats`、`modules/ticket/query`） | 建议引擎、查询、统计代码由唐睿提交（Git 作者 wohuiainikilo，`feature/ai-stats` 已合并）；他用 AI 辅助编写和调试建议引擎、查询与统计代码。唐睿的本地工作快照还包含回收订单 RECALL、工程师能力评估、非归属人详情脱敏、建议候选打分调整等未提交改动；熊浩珺在 AI 协助下把快照后端整合进 main（`b5370ba`），同步 schema/seed，并核对接口与文档 | 唐睿负责 C 模块设计与提交，并核对 AI 辅助产生的代码；熊浩珺核对新增接口，实测回收、重派、能力评估读写、评估留痕、角色限制与评分越界等场景 |
-| 接口文档与测试集合（`docs/api-doc/`、`docs/api-test/`） | AI 导出全量 `openapi-full.json`（35 条路径 / 39 个操作）；A 部分、C 部分的 Postman 集合初稿由 AI 生成 | 熊浩珺导入 Apifox，实测主流程、异常流程与越权场景；注意：B 写流程目前只有 JUnit 测试，尚无单独的 Postman 集合（待补） |
-| 前端 | `frontend/` 下的静态演示页面（HTML/CSS/JS）由 AI 生成，用于“前端 + 后端 + MySQL”三服务演示；唐睿的 Vue3 前端提交在 `feature/frontend` 分支，尚未合并进 main | 成员按需使用与检查 |
-| Word 文档排版 | AI 用脚本把 Markdown 转成 docx | 熊浩珺检查页数、表格、图片 |
-| 贡献表与 OpenAPI | AI 协助按 `git shortlog` 核对提交数、导出 OpenAPI | 熊浩珺核对成员姓名与真实提交记录 |
+| 3.0 扩展与答辩前优化 | AI 协助整合工程师注册审核、账号管理、站内通知与 SLA 预警、验收评分、工单附件、调度员编辑、CSV 报表导出；答辩前补充工程师提交处理结果上传现场图片、验收/评价仅提交人本人、AI 同义词与建议过期提示，并同步接口文档、报告和 PPT | 熊浩珺核对功能边界、验收/评分权限与工程师负载，实测 94 个请求、120 个断言的回归 |
+| 接口文档与测试集合（`docs/api-doc/`、`docs/api-test/`） | AI 导出全量 `openapi-full.json`（50 条路径 / 57 个操作）；A、B、C 部分及 3.0 新特性的 Postman 集合初稿由 AI 生成 | 熊浩珺导入 Apifox，实测主流程、异常流程与越权场景；当前全量集合 94 个请求、120 个断言全部通过，B 写流程已有独立集合 `G01-B-API` |
+| 前端 | `frontend/` 为 Vue 3 + Vite 前端，已合并进 main；AI 协助联调和答辩前界面优化 | 成员按需使用与检查 |
+| Word/PPT 文档排版 | AI 用脚本把 Markdown 转成 docx，并协助合并报告章节、PPT 数字与目录更新 | 熊浩珺检查页数、表格、图片和内容一致性 |
+| 贡献表与 OpenAPI | AI 协助按 `git shortlog` 核对提交数、导出 OpenAPI 并同步文档 | 熊浩珺核对成员姓名与真实提交记录 |
 
 ## 3. 我们如何保证“能解释自己提交的代码”
 
