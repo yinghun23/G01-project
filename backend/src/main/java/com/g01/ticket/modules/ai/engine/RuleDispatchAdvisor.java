@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -29,6 +30,24 @@ public class RuleDispatchAdvisor implements DispatchAdvisor {
     private static final BigDecimal ENGINEER_WEIGHT = new BigDecimal("0.4");
     private static final BigDecimal LOW_CONFIDENCE_THRESHOLD = new BigDecimal("0.6");
     private static final int MAX_REASON_CHARS = 500;
+    /**
+     * 常见口语表达 → 分类关键词的归一化映射。
+     * 只做少量领域同义词补充，不改变“命中关键词数 / 分类关键词总数”的既有打分口径。
+     */
+    private static final Map<String, String> SYNONYMS = Map.ofEntries(
+            Map.entry("没网", "断网"),
+            Map.entry("没网络", "断网"),
+            Map.entry("上不了网", "断网"),
+            Map.entry("无法上网", "断网"),
+            Map.entry("连不上网", "断网"),
+            Map.entry("无线", "wifi"),
+            Map.entry("无线路由", "路由"),
+            Map.entry("不凉", "不制冷"),
+            Map.entry("没电", "断电"),
+            Map.entry("停电", "断电"),
+            Map.entry("跳电", "跳闸"),
+            Map.entry("水龙头", "水管"),
+            Map.entry("下水道", "水管"));
 
     private final CandidateScorer candidateScorer;
 
@@ -42,6 +61,7 @@ public class RuleDispatchAdvisor implements DispatchAdvisor {
             throw new IllegalArgumentException("dispatch context must not be null");
         }
         String text = normalize(context.getTitle()) + normalize(context.getDescription());
+        text = expandSynonyms(text);
         CategoryClassification classification = classify(text, context.getCategories());
         List<EngineerCandidateScore> candidates = classification.category == null
                 ? List.of()
@@ -151,6 +171,17 @@ public class RuleDispatchAdvisor implements DispatchAdvisor {
             }
         });
         return builder.toString().toLowerCase(Locale.ROOT);
+    }
+
+    /** 在保留原文的基础上补充常见同义表达，让关键词分类对口语描述更友好。 */
+    private static String expandSynonyms(String text) {
+        StringBuilder expanded = new StringBuilder(text);
+        for (Map.Entry<String, String> entry : SYNONYMS.entrySet()) {
+            if (text.contains(entry.getKey())) {
+                expanded.append(' ').append(entry.getValue());
+            }
+        }
+        return expanded.toString();
     }
 
     private String buildReason(CategoryClassification classification, EngineerCandidateScore selected,

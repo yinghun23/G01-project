@@ -172,6 +172,22 @@ const records = computed(() => ticket.value?.records || [])
 const statusLogs = computed(() => ticket.value?.statusLogs || [])
 const latest = computed(() => ticket.value?.latestSuggestion || null)
 
+function toTimestamp(value) {
+  if (!value) return 0
+  const time = new Date(String(value).replace(' ', 'T')).getTime()
+  return Number.isNaN(time) ? 0 : time
+}
+
+// 调度员编辑工单后，旧的 AI 建议可能已经不再对应当前标题/描述/分类。
+const suggestionStale = computed(() => {
+  const createdAt = suggestion.value?.createdAt || latest.value?.createdAt
+  if (!createdAt) return false
+  const created = toTimestamp(createdAt)
+  return records.value.some(
+    (r) => r.action === 'EDIT_TICKET' && toTimestamp(r.createTime) > created
+  )
+})
+
 const hasValidSuggestion = computed(() => {
   const s = suggestion.value
   if (s) return !!(s.suggestedCategoryId || s.suggestedEngineerId)
@@ -924,6 +940,15 @@ async function runAction(action, { text = '', targetUserId = null, score = null 
               :closable="false"
               show-icon
               title="低置信建议，请重点核对分类与候选工程师后再决定采纳或人工派单。"
+              class="mb12"
+            />
+            <el-alert
+              v-if="hasValidSuggestion && suggestionStale"
+              type="warning"
+              :closable="false"
+              show-icon
+              title="工单信息在建议生成后已被修改，当前建议可能已过期。"
+              description="请核对最新标题、描述和分类后再决定是否采纳；也可以直接人工派单。"
               class="mb12"
             />
             <el-alert
